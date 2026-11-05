@@ -35,7 +35,12 @@ export default function Login()
                     {
                         const Profdata=await axios.get('/api/professors');
                         const ProInfo=Profdata.data.find((p)=>p.user?.id === user.id);
-                        sessionStorage.setItem('professorId', ProInfo.id);
+
+                        if(!ProInfo)
+                        {
+                            alert('등록된 교수 정보가 없습니다.');
+                            return;
+                        }
 
                         if(ProInfo)
                         {

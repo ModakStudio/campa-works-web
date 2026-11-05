@@ -28,7 +28,7 @@ export default function Facility() {
 
     const filteredData = facilityList.filter(
     (item) =>
-      item.name?.toLowerCase().includes(searchTerm.toLowerCase()) || item.description?.toLowerCase().includes(searchTerm.toLowerCase()));
+      item.facility_name?.toLowerCase().includes(searchTerm.toLowerCase()) || item.facility_description?.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const handleDownloadTemplate = () => {
         const templateData = [
@@ -97,8 +97,8 @@ export default function Facility() {
               const trans = jsonData.map((row) =>
                     axios.post('/api/facilities',
                       {
-                        name: row['명칭'] || '',
-                        description: row['상세 설명'] || '',
+                        facility_name: String(row['명칭'] || ''),
+                        facility_description: String(row['상세 설명'] || ''),
                       })
                 );
 
@@ -171,8 +171,8 @@ export default function Facility() {
                   filteredData.map((row, index) => (
                     <tr key={row.id || index}>
                       <td className="col_id">{String(index + 1).padStart(2, '0')}</td>
-                      <td className="col_name">{row.name}</td>
-                      <td className="col_description">{row.description || '-'}</td>
+                      <td className="col_name">{row.facility_name}</td>
+                      <td className="col_description">{row.facility_description || '-'}</td>
                     </tr>
                   ))
                 ) : (

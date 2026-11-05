@@ -7,11 +7,11 @@ const formatPosition = (position) => {
     switch (position) {
         case 'PROFESSOR':
             return '전임 교수';
-        case 'INVITED_PROFESSOR':
+        case 'INVITED':
             return '초빙 교수';
         case 'CONCURRENT':
             return '겸임 교수';
-        case 'VISITING_PROFESSOR':
+        case 'VISITING':
             return '방문 교수';
         case 'EMERITUS':
             return '명예 교수';
@@ -69,7 +69,7 @@ export default function Professor() {
                                 <tr key={row.id}>
                                     <td className="col_id">{String(index + 1).padStart(2, '0')}</td>
                                     <td className="col_professor_info">
-                                        <div className="col_name">{row.user?.name}</div>
+                                        <div className="col_name">{row.user?.username}</div>
                                         <div className="col_lab">{row.office}</div>
                                     </td>
                                     <td>{formatPosition(row.position)}</td>

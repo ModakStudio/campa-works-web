@@ -32,7 +32,7 @@ export default function Course() {
 
 
     const filteredCourses = courseList.filter(
-        (course) => course.name?.toLowerCase().includes(searchTerm.toLowerCase()) || course.course_code?.toLowerCase().includes(searchTerm.toLowerCase()));
+        (course) => course.course_name?.toLowerCase().includes(searchTerm.toLowerCase()) || course.course_code?.toLowerCase().includes(searchTerm.toLowerCase()));
 
     const sortedCourses = [...filteredCourses].sort((a, b) => {
         if (!sortConfig.key) return 0;
@@ -52,6 +52,7 @@ export default function Course() {
             {
                 '과목코드': '예시 과목코드',
                 '과목명': '예시 과목명',
+                '영문과목명':'예시 영문과목명',
                 '학점': '예시 학점',
                 '이론': '예시 이론',
                 '실습': '예시 실습',
@@ -90,10 +91,12 @@ export default function Course() {
                     !(
                         row['과목코드'] === '예시 과목코드' && 
                         row['과목명'] === '예시 과목명' && 
+                        row['영문과목명'] === '예시 영문과목명' &&
                         row['학점'] === '예시 학점' && 
                         row['이론'] === '예시 이론' && 
                         row['실습'] === '예시 실습' && 
-                        row['대학/대학원'] === '대학 or 대학원'
+                        row['학부/대학원'] === '학부 or 대학원' &&
+                        row['is_core'] === 'Y or '
                     )
                 );
                 if (jsonData.length === 0) {
@@ -125,18 +128,17 @@ export default function Course() {
                     }
 
                 const trans = jsonData.map((row) => {
-                    const rawType = row['대학/대학원'] || '';
+                    const rawType = row['학부/대학원'] || '';
                     const courseType = rawType.includes('대학원') ? 'GRADUATE' : 'UNDERGRADUATE';
                     const isCoreValue = String(row['is_core'] || '').trim().toUpperCase() === 'Y';
 
                     return axios.post('/api/master-courses', {
-                        course_code: (row['과목코드'] || ''),
-                        name: (row['과목명'] || ''),
-                        credit: (row['학점']) || 0,
-                        lecture: (row['이론']) || 0,
-                        practice: (row['실습']) || 0,
-                        major: (row['전공'] || ''),
-                        semester: (row['학기'] || ''),
+                        course_name: String(row['과목명'] || ''),
+                        course_en_name: String(row['과목영문명'] || ''),
+                        credit: Number(row['학점']) || 0,
+                        lecture: Number(row['이론']) || 0,
+                        practice: Number(row['실습']) || 0,
+                        course_status: 'ACTIVE',
                         course_type: courseType,
                         is_core: isCoreValue,
                     })
@@ -204,8 +206,8 @@ export default function Course() {
                 <thead>
                     <tr>
                         <th style={{ width: "5%" }}>#</th>
-                        <th style={{ width: "17%", cursor: "pointer" }} onClick={() => handleSort('name')}>
-                            과목명 {sortConfig.key === 'name' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                        <th style={{ width: "17%", cursor: "pointer" }} onClick={() => handleSort('course_name')}>
+                            과목명 {sortConfig.key === 'course_name' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                         <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('course_code')}>
                             과목코드 {sortConfig.key === 'course_code' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
@@ -237,7 +239,7 @@ export default function Course() {
                     {sortedCourses.map((course, index) => (
                         <tr key={course.id || index}>
                             <td className="col_id">{String(index + 1).padStart(3, '0')}</td>
-                            <td className="col_name">{course.name}</td>
+                            <td className="col_name">{course.course_name}</td>
                             <td className="bcourse_code">{course.course_code || '-'}</td>
                             <td>{course.curriculum?.major?.name || '-'}</td>
                             <td>{course.curriculum?.semester?.name || (course.semester ? `${course.semester}학기` : '-')}</td>
