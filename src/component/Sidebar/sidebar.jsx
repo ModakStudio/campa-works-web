@@ -8,7 +8,7 @@ import courseIcon from '../../assets/icons/course.png';
 import majorIcon from '../../assets/icons/major.png';
 import classroomIcon from '../../assets/icons/classroom.png';
 import scheduleIcon from '../../assets/icons/schedule.png';
-import businessTripIcon from '../../assets/icons/business-trip.png';
+//import businessTripIcon from '../../assets/icons/business-trip.png';
 import professorIcon from '../../assets/icons/professor.png';
 
 const menuItems = {
@@ -20,7 +20,7 @@ const menuItems = {
   //{ name: '전공 관리', path: '/majors', icon: majorIcon },
     { name: '강의실 관리', path: '/lectureroom', icon: classroomIcon },
     { name: '시간표 관리', path: '/schedules', icon: scheduleIcon },
-    { name: '출장 신청 관리', path: '/business-trips', icon: businessTripIcon },
+  //{ name: '출장 신청 관리', path: '/business-trips', icon: businessTripIcon },
     { name: '교수 현황', path: '/professor', icon: professorIcon },
   ],
   PROFESSOR: [
@@ -28,7 +28,7 @@ const menuItems = {
     { name: '과목 선호도 제출', path: '/professor/preferences', icon: majorIcon },
     { name: '내 배정 결과', path: '/professor/assignments', icon: assignmentIcon },
     { name: '강의 시간표', path: '/professor/schedules', icon: scheduleIcon },
-    { name: '출장 신청', path: '/professor/business-trips', icon: businessTripIcon },
+  //{ name: '출장 신청', path: '/professor/business-trips', icon: businessTripIcon },
     { name: '설정', path: '/professor/setting', icon: professorIcon },
   ]
 };
