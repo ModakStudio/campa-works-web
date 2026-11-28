@@ -11,6 +11,8 @@ import Facility from './pages/admin/Facility/Facility';
 import Professor from './pages/admin/Professor/Professor';
 import Setting from './pages/professor/Setting/Setting';
 import CoursePreference from './pages/professor/CoursePreference/CoursePreference';
+import TimetablePre from './pages/admin/Timetable/TimetablePre';
+import Timetable from './pages/admin/Timetable/Timetable';
 //import Header from './component/Header/Header';
 //import Sidebar from './component/Sidebar/sidebar';
 
@@ -31,6 +33,8 @@ function App() {
             <Route path="/mastercourse" element={<MasterCourse/>}/>
             <Route path="/lectureroom" element={<Lectureroom/>}/>
             <Route path="/facility" element={<Facility/>}/>
+            <Route path="/schedules" element={<TimetablePre />} />
+            <Route path="/timetable/:building/:floor/:room" element={<Timetable />} />
             <Route path="/professor" element={<Professor/>}/>
 
             <Route path="/professor/setting" element={<Setting/>}/>
