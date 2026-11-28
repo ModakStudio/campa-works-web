@@ -25,7 +25,7 @@ const menuItems = {
   ],
   PROFESSOR: [
     { name: '대시보드', path: '/professor/dashboard', icon: dashboardIcon },
-    { name: '과목 선호도 제출', path: '/professor/assignments', icon: majorIcon },
+    { name: '과목 선호도 제출', path: '/professor/preferences', icon: majorIcon },
     { name: '내 배정 결과', path: '/professor/assignments', icon: assignmentIcon },
     { name: '강의 시간표', path: '/professor/schedules', icon: scheduleIcon },
     { name: '출장 신청', path: '/professor/business-trips', icon: businessTripIcon },

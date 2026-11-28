@@ -1,7 +1,7 @@
 import './App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'; 
 import Login from './pages/Login/Login';
-import Register from './pages/admin/Register/Registrer';
+import Register from './pages/admin/Register/Register';
 import Dashboard from './pages/admin/Dashboard/Dashboard';
 import Layout from './component/Layout/Layout';
 import DashboardDetail from './pages/admin/DashboardDetail/DashboardDetail';
@@ -10,6 +10,7 @@ import Lectureroom from './pages/admin/Lectureroom/Lectureroom';
 import Facility from './pages/admin/Facility/Facility';
 import Professor from './pages/admin/Professor/Professor';
 import Setting from './pages/professor/Setting/Setting';
+import CoursePreference from './pages/professor/CoursePreference/CoursePreference';
 //import Header from './component/Header/Header';
 //import Sidebar from './component/Sidebar/sidebar';
 
@@ -22,9 +23,9 @@ function App() {
       <Routes>
           <Route path="/" element={<Navigate to="/login" />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />}/>
 
           <Route element={<Layout userRole={userRole} />}>
-            <Route path="/register" element={<Register />}/>
             <Route path="/dashboard" element={<Dashboard/>}/>
             <Route path="/dashboard/:professorId" element={<DashboardDetail/>}/>
             <Route path="/mastercourse" element={<MasterCourse/>}/>
@@ -33,6 +34,7 @@ function App() {
             <Route path="/professor" element={<Professor/>}/>
 
             <Route path="/professor/setting" element={<Setting/>}/>
+            <Route path="/professor/preferences" element={<CoursePreference />} />
             {/* <Route path="/Header" element={<Header/>}/> */}
             {/*<Route path="/sidebar" element={<Sidebar/>}/>*/}
           </Route>

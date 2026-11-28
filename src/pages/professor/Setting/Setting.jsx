@@ -30,7 +30,8 @@ export default function Setting() {
 
         setName(data.user?.username||'');
         setEmail(data.user?.email||'');
-        setPassword(data.password||'');
+        setInitialData(data);
+        setPassword('');
         setOffice(data.office||'');
         setResearch(data.research_field||'');
         setTel(data.tel||'');
@@ -69,10 +70,13 @@ export default function Setting() {
           office,
           research_field: research,
           tel,
-          position,
-          ...(password && {password})
+          position
         });
 
+      if(password)
+      {
+        await axios.patch('/api/users/'+initialData.user.id,{password});
+      }
       const firstQuotaData = quotas.find((q) => q.semester?.id === 1);
       const secondQuotaData = quotas.find((q) => q.semester?.id === 2);
 
