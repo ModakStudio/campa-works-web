@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import './Master_Course.css';
 import * as XLSX from 'xlsx';
 import axios from 'axios';
@@ -6,6 +6,20 @@ import downloadIcon from '../../../assets/icons/down.png';
 import searchIcon from '../../../assets/icons/sear.png';
 
 const SELECTED_YEAR = new Date().getFullYear() + 1;
+const offeredYear = (curriculum) => curriculum.semester.year + curriculum.grade - 1;
+
+const countSections = (sections) => {
+    const counts = {};
+    sections.forEach((section) => {
+        const id = section.course_curriculum?.master_course_id?.id;
+        const curriculum = section.course_curriculum?.curriculum;
+        if (id == null || !curriculum?.semester) return;
+        const key = `${offeredYear(curriculum)}-${curriculum.semester.semester_}`;
+        counts[id] ||= {};
+        counts[id][key] = (counts[id][key] || 0) + 1;
+    });
+    return counts;
+};
 const SEMESTER_TABS = [['FIRST', '1학기'], ['SECOND', '2학기']];
 const CATEGORY_LABEL = {
     MAJOR_REQUIRED: '전공필수', MAJOR_ELECTIVE: '전공', GENERAL_ELECTIVE: '교양',
@@ -24,7 +38,60 @@ export default function Course() {
   const [selectedCourseId, setSelectedCourseId] = useState(null);
   const [semesterMap, setSemesterMap] = useState({});
   const [sectionCount, setSectionCount] = useState({});
+  const [creatingSections, setCreatingSections] = useState(false);
   const [majorMap, setMajorMap] = useState({});
+  const tableRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    if (!table) return;
+
+    let active = true;
+    let width = table.getBoundingClientRect().width;
+
+    const updateRowHeight = () => {
+      if (!active) return;
+
+      table.style.setProperty('--course-row-height', 'auto');
+
+      const rows = Array.from(table.querySelectorAll('tbody tr'));
+      const maxHeight = Math.ceil(
+        Math.max(0, ...rows.map((row) => row.getBoundingClientRect().height)),
+      );
+
+      if (maxHeight > 0) {
+        table.style.setProperty('--course-row-height', maxHeight + 'px');
+      }
+    };
+
+    updateRowHeight();
+
+    const observer = new ResizeObserver(() => {
+      const nextWidth = table.getBoundingClientRect().width;
+
+      if (nextWidth !== width) {
+        width = nextWidth;
+        updateRowHeight();
+      }
+    });
+
+    observer.observe(table);
+    document.fonts.ready.then(updateRowHeight);
+
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [
+    loading,
+    courseList,
+    semesterMap,
+    sectionCount,
+    majorMap,
+    activeSemester,
+    searchTerm,
+    sortConfig,
+  ]);
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'}));
@@ -38,7 +105,6 @@ export default function Course() {
                     axios.get('/api/course-curriculums'),
                     axios.get('/api/courses'),
                 ]);
-                const offeredYear = (curriculum) => curriculum.semester.year + curriculum.grade - 1;
                 const map = {};
                 const majors = {};
                 ccRes.data.forEach((cc) => {
@@ -53,21 +119,12 @@ export default function Course() {
                     majors[id] ||= {};
                     majors[id][key] ||= [];
                     if (!majors[id][key].some((m) => m.name === majorName)) {
-                        majors[id][key].push({ name: majorName, category: cc.course_category, grade: curriculum.grade });
+                        majors[id][key].push({ name: majorName, category: cc.course_category, grade: curriculum.grade, ccId: cc.id });
                     }
-                });
-                const counts = {};
-                sectionRes.data.forEach((section) => {
-                    const id = section.course_curriculum?.master_course_id?.id;
-                    const curriculum = section.course_curriculum?.curriculum;
-                    if (id == null || !curriculum?.semester) return;
-                    const key = `${offeredYear(curriculum)}-${curriculum.semester.semester_}`;
-                    counts[id] ||= {};
-                    counts[id][key] = (counts[id][key] || 0) + 1;
                 });
                 setCourseList(courseRes.data);
                 setSemesterMap(map);
-                setSectionCount(counts);
+                setSectionCount(countSections(sectionRes.data));
                 setMajorMap(majors);
             } catch (error) {
                 console.error('Error fetching courses:', error);
@@ -80,6 +137,39 @@ export default function Course() {
 
 
     const tabKey = `${SELECTED_YEAR}-${activeSemester}`;
+
+    const handleCreateMinimumSections = async () => {
+        const targets = courseList.filter((course) => semesterMap[course.id]?.includes(tabKey) && !sectionCount[course.id]?.[tabKey]);
+        if (targets.length === 0) {
+            alert(`${SELECTED_YEAR}년 ${SEMESTER_LABEL[activeSemester]} 개설 과목은 모두 분반이 있습니다.`);
+            return;
+        }
+        if (!window.confirm(`${SELECTED_YEAR}년 ${SEMESTER_LABEL[activeSemester]}에 분반이 없는 ${targets.length}개 과목에 1분반을 만들까요?`)) return;
+
+        setCreatingSections(true);
+        const results = await Promise.allSettled(targets.map((course) => {
+            const entries = [...(majorMap[course.id]?.[tabKey] || [])]
+                .sort((x, y) => (x.category === 'MAJOR_REQUIRED' ? 0 : 1) - (y.category === 'MAJOR_REQUIRED' ? 0 : 1) || x.grade - y.grade);
+            return axios.post('/api/courses', {
+                course_curriculum_id: entries[0].ccId,
+                course_description: null,
+                language: 'KOREAN',
+                section_number: 1,
+                capacity: course.lecture > course.practice ? 60 : 70,
+                participant: 0,
+            });
+        }));
+        const failed = results.filter((result) => result.status === 'rejected').length;
+
+        try {
+            const refreshed = await axios.get('/api/courses');
+            setSectionCount(countSections(refreshed.data));
+        } catch (error) {
+            console.error('Error refreshing sections:', error);
+        }
+        setCreatingSections(false);
+        alert(`분반 생성 ${targets.length - failed}건` + (failed ? `, 실패 ${failed}건` : ''));
+    };
 
     const filteredCourses = courseList.filter(
         (course) =>
@@ -288,22 +378,27 @@ export default function Course() {
                     type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
             </div>
 
-            <div className="semester_tabs" role="tablist" aria-label="학기">
-                {SEMESTER_TABS.map(([key, label]) => (
-                    <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeSemester === key}
-                        className={`semester_tab ${activeSemester === key ? 'active' : ''}`}
-                        onClick={() => setActiveSemester(key)}>
-                        {label}
-                    </button>
-                ))}
+            <div className="tab_row">
+                <div className="semester_tabs" role="tablist" aria-label="학기">
+                    {SEMESTER_TABS.map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeSemester === key}
+                            className={`semester_tab ${activeSemester === key ? 'active' : ''}`}
+                            onClick={() => setActiveSemester(key)}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                <button type="button" className="section_btn" onClick={handleCreateMinimumSections} disabled={creatingSections}>
+                    {creatingSections ? '분반 생성 중…' : '+ 최소 1분반 생성'}
+                </button>
             </div>
 
             <div className="table_container">
-                <table className="course_table">
+                <table ref={tableRef} className="course_table master-course-table">
                 <thead>
                     <tr>
                         <th style={{ width: "5%" }}>#</th>

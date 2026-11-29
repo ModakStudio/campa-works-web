@@ -277,3 +277,48 @@
   color: #d14343;
   font-weight: 600;
 }
+
+.tab_row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.section_btn {
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  background-color: #fff;
+  color: #333;
+  border: 1px solid #333;
+  border-radius: 2px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.section_btn:hover {
+  background-color: #f2f2f2;
+}
+
+.section_btn:disabled {
+  color: #aaa;
+  border-color: #ccc;
+  cursor: not-allowed;
+}
+
+.master-course-table tbody tr {
+  height: var(--course-row-height, auto);
+}
+
+.master-course-table td {
+  padding: 6px 10px;
+  line-height: 20px;
+  vertical-align: middle;
+}
+
+.master-course-table td.col_name,
+.master-course-table td.major_cell {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
