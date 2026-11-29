@@ -14,13 +14,13 @@ import professorIcon from '../../assets/icons/professor.png';
 const menuItems = {
   ADMIN: [
     { name: '대시보드', path: '/dashboard', icon: dashboardIcon },
-    { name: '과목 배정 관리', path: '/assignments', icon: assignmentIcon },
     { name: '시설 관리', path: '/facility', icon: facilityIcon },
+    { name: '강의실 관리', path: '/lectureroom', icon: classroomIcon },
     { name: '과목 관리', path: '/mastercourse', icon: courseIcon },
     { name: '커리큘럼 관리', path: '/curriculum', icon: majorIcon },
-  //{ name: '전공 관리', path: '/majors', icon: majorIcon },
-    { name: '강의실 관리', path: '/lectureroom', icon: classroomIcon },
+    { name: '과목 배정 관리', path: '/assignments', icon: assignmentIcon },
     { name: '시간표 관리', path: '/schedules', icon: scheduleIcon },
+  //{ name: '전공 관리', path: '/majors', icon: majorIcon },
   //{ name: '출장 신청 관리', path: '/business-trips', icon: businessTripIcon },
     { name: '교수 현황', path: '/professor', icon: professorIcon },
   ],
