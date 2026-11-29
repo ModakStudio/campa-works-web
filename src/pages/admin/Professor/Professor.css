@@ -56,11 +56,10 @@
     color: #a5a5a5;
 }
 
-.col_professor_info{
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+.professor_table td.col_professor_info {
+    display: table-cell;
+    text-align: center;
+    vertical-align: middle;
 }
 
 .col_name{

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import './Professor.css';
 import checkedIcon from '../../../assets/icons/check.png';
+import uncheckedIcon from '../../../assets/icons/uncheck.png';
 import axios from 'axios';
 
 const formatPosition = (position) => {
@@ -16,7 +17,7 @@ const formatPosition = (position) => {
         case 'EMERITUS':
             return '명예 교수';
         default:
-            return position || '오류';
+            return position || '미등록';
     }
 };
 
@@ -24,11 +25,71 @@ export default function Professor() {
     const [professorList, setProfessorList] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
+        useEffect(() => {
         const fetchProfessors = async () => {
             try {
-                const response = await axios.get('/api/professors');
-                setProfessorList(response.data);
+                const [usersRes, professorsRes] = await Promise.all([
+                    axios.get('/api/users', {
+                        params: { role: 'PROFESSOR' },
+                    }),
+                    axios.get('/api/professors'),
+                ]);
+
+                const professorsByUserId = new Map(
+                    professorsRes.data.map((professor) => [
+                        professor.user.id,
+                        professor,
+                    ]),
+                );
+
+                const rows = usersRes.data.map((user) => {
+                    const professor = professorsByUserId.get(user.id);
+
+                    return {
+                        id: user.id,
+                        user,
+                        professorId: professor?.id,
+                        position: professor?.position,
+                        office: professor?.office,
+                        hasSubmitted: null,
+                    };
+                });
+
+                setProfessorList(rows);
+
+                try {
+                    const [preferencesRes, semestersRes] = await Promise.all([
+                        axios.get('/api/course-preferences'),
+                        axios.get('/api/semesters'),
+                    ]);
+
+                    const activeSemesters = semestersRes.data.filter(
+                        (semester) => semester.semester_status === 'ACTIVE',
+                    );
+
+                    if (activeSemesters.length !== 1) return;
+
+                    const activeSemesterId = activeSemesters[0].id;
+
+                    const submittedProfessorIds = new Set(
+                        preferencesRes.data
+                            .filter(
+                                (preference) =>
+                                    preference.course.course_curriculum.curriculum
+                                        .semester.id === activeSemesterId,
+                            )
+                            .map((preference) => preference.professor.id),
+                    );
+
+                    setProfessorList(
+                        rows.map((row) => ({
+                            ...row,
+                            hasSubmitted: submittedProfessorIds.has(row.professorId),
+                        })),
+                    );
+                } catch (error) {
+                    console.error('Error fetching preferences:', error);
+                }
             } catch (error) {
                 console.error('Error fetching professors:', error);
             } finally {
@@ -73,13 +134,17 @@ export default function Professor() {
                                         <div className="col_lab">{row.office}</div>
                                     </td>
                                     <td>{formatPosition(row.position)}</td>
-                                    <td>{row.user?.email}</td>
+                                    <td>{row.user?.email?.replace(/\s*\[at\]\s*/gi, '@')}</td>
                                     <td>
-                                        <img
-                                            src={checkedIcon}
-                                            alt="완료"
-                                            className="status_icon_img"
-                                        />
+                                        {row.hasSubmitted === null ? (
+                                            <span title="활성 학기 또는 선호도 조회 상태를 확인해주세요">—</span>
+                                        ) : (
+                                            <img
+                                                src={row.hasSubmitted ? checkedIcon : uncheckedIcon}
+                                                alt={row.hasSubmitted ? '제출 완료' : '미제출'}
+                                                className="status_icon_img"
+                                            />
+                                        )}
                                     </td>
                                 </tr>
                             ))
