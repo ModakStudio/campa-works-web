@@ -52,7 +52,7 @@
 
 .course-pref-columns {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: clamp(16px, 4cqw, 56px);
 }
 
@@ -315,4 +315,28 @@
   .course-pref-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.course-pref-tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+.course-pref-tab {
+  padding: 8px 20px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: #888;
+}
+
+.course-pref-tab.active {
+  color: #222;
+  font-weight: 600;
+  border-bottom-color: #222;
 }
