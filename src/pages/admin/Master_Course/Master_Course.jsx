@@ -5,8 +5,7 @@ import axios from 'axios';
 import downloadIcon from '../../../assets/icons/down.png';
 import searchIcon from '../../../assets/icons/sear.png';
 
-const THIS_YEAR = new Date().getFullYear();
-const YEAR_TABS = [THIS_YEAR - 2, THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1];
+const SELECTED_YEAR = new Date().getFullYear() + 1;
 const SEMESTER_TABS = [['FIRST', '1학기'], ['SECOND', '2학기']];
 const CATEGORY_LABEL = {
     MAJOR_REQUIRED: '전공필수', MAJOR_ELECTIVE: '전공', GENERAL_ELECTIVE: '교양',
@@ -22,7 +21,6 @@ export default function Course() {
   const fileInputRef = useRef(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [activeSemester, setActiveSemester] = useState('FIRST');
-  const [selectedYear, setSelectedYear] = useState(THIS_YEAR + 1);
   const [selectedCourseId, setSelectedCourseId] = useState(null);
   const [semesterMap, setSemesterMap] = useState({});
   const [sectionCount, setSectionCount] = useState({});
@@ -81,7 +79,7 @@ export default function Course() {
     }, []);
 
 
-    const tabKey = `${selectedYear}-${activeSemester}`;
+    const tabKey = `${SELECTED_YEAR}-${activeSemester}`;
 
     const filteredCourses = courseList.filter(
         (course) =>
@@ -290,20 +288,6 @@ export default function Course() {
                     type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
             </div>
 
-            <div className="semester_tabs" role="tablist" aria-label="연도">
-                {YEAR_TABS.map((year) => (
-                    <button
-                        key={year}
-                        type="button"
-                        role="tab"
-                        aria-selected={selectedYear === year}
-                        className={`semester_tab ${selectedYear === year ? 'active' : ''}`}
-                        onClick={() => setSelectedYear(year)}>
-                        {year}
-                    </button>
-                ))}
-            </div>
-
             <div className="semester_tabs" role="tablist" aria-label="학기">
                 {SEMESTER_TABS.map(([key, label]) => (
                     <button
@@ -366,7 +350,7 @@ export default function Course() {
                             <td className="bcourse_code">{course.course_code || '-'}</td>
                             <td>{gradeText(course) || '-'}</td>
                             <td className="major_cell">{majorText(course) || '-'}</td>
-                            <td className="semester_cell">{['FIRST', 'SECOND'].filter((s) => semesterMap[course.id]?.includes(`${selectedYear}-${s}`)).map((s) => SEMESTER_LABEL[s]).join('\n') || '-'}</td>
+                            <td className="semester_cell">{['FIRST', 'SECOND'].filter((s) => semesterMap[course.id]?.includes(`${SELECTED_YEAR}-${s}`)).map((s) => SEMESTER_LABEL[s]).join('\n') || '-'}</td>
                             <td className={sectionCount[course.id]?.[tabKey] ? '' : 'no_section'}>{sectionCount[course.id]?.[tabKey] || 0}</td>
                             <td>{`${course.credit ?? 0}-${course.lecture ?? 0}-${course.practice ?? 0}`}</td>
                             <td>{course.course_type === 'GRADUATE' ? '대학원' : course.course_type === 'UNDERGRADUATE' ? '대학' : '-'}</td>
@@ -388,7 +372,7 @@ export default function Course() {
                                     {selectedCourse.course_code} · {selectedCourse.credit}-{selectedCourse.lecture}-{selectedCourse.practice}
                                 </p>
                                 <p className="panel_subtitle">
-                                    {selectedYear}년 {SEMESTER_LABEL[activeSemester]} · 분반 {sectionCount[selectedCourse.id]?.[tabKey] || 0}개
+                                    {SELECTED_YEAR}년 {SEMESTER_LABEL[activeSemester]} · 분반 {sectionCount[selectedCourse.id]?.[tabKey] || 0}개
                                 </p>
                             </div>
                             <button type="button" className="panel_close" onClick={() => setSelectedCourseId(null)} aria-label="닫기">×</button>

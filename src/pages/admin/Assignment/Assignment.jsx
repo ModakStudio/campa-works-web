@@ -4,8 +4,7 @@ import axios from 'axios';
 import searchIcon from '../../../assets/icons/sear.png';
 
 const THIS_YEAR = new Date().getFullYear();
-const YEAR_TABS = [THIS_YEAR - 2, THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1];
-const SEMESTER_TABS = YEAR_TABS.flatMap((year) => [
+const SEMESTER_TABS = [THIS_YEAR + 1].flatMap((year) => [
     { year, semester_: 'FIRST', label: `${year} 1학기` },
     { year, semester_: 'SECOND', label: `${year} 2학기` },
 ]);
@@ -193,21 +192,6 @@ export default function Assignment() {
                 <img src={searchIcon} alt="검색 아이콘" className="search_icon_img" />
                 <input
                     type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-            </div>
-
-            <div className="semester_tabs" role="tablist" aria-label="연도">
-                {YEAR_TABS.map((year) => (
-                    <button
-                        key={year}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab.year === year}
-                        className={`semester_tab ${tab.year === year ? 'active' : ''}`}
-                        onClick={() => { setActiveTab(`${year}-${tab.semester_}`); closePanel(); }}
-                    >
-                        {year}
-                    </button>
-                ))}
             </div>
 
             <div className="tab_row">
