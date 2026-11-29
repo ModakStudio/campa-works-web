@@ -49,6 +49,11 @@ export default function CoursePreference() {
   const [allCourses, setAllCourses] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
   const [pools, setPools] = useState([]);
+  const [semesters, setSemesters] = useState([]);
+  const [quotas, setQuotas] = useState([]);
+  const [quotaInputs, setQuotaInputs] = useState({});
+  const [quotaModalOpen, setQuotaModalOpen] = useState(false);
+  const [quotaError, setQuotaError] = useState('');
   const [rankedBySemester, setRankedBySemester] = useState({});
   const [semesterId, setSemesterId] = useState(null);
   const [activeSemester, setActiveSemester] = useState(null);
@@ -68,7 +73,7 @@ export default function CoursePreference() {
 
     async function load() {
       try {
-        const [courseRes, bookmarkRes, semesterRes, poolRes] = await Promise.all([
+        const [courseRes, bookmarkRes, semesterRes, poolRes, quotaRes] = await Promise.all([
           axios.get('/api/courses', {
             signal: controller.signal,
           }),
@@ -82,6 +87,9 @@ export default function CoursePreference() {
           axios.get('/api/course-pools', {
             signal: controller.signal,
           }),
+          axios.get('/api/professor-quotas', {
+            signal: controller.signal,
+          }),
         ]);
 
         if (controller.signal.aborted) return;
@@ -90,6 +98,13 @@ export default function CoursePreference() {
         setPools(
           poolRes.data.filter((row) => row.professor.id === professorId),
         );
+        setSemesters(semesterRes.data);
+
+        const myQuotas = quotaRes.data.filter(
+          (row) => row.professor.id === professorId,
+        );
+
+        setQuotas(myQuotas);
 
         const active = semesterRes.data.filter(
           (semester) => semester.semester_status === 'ACTIVE',
@@ -135,6 +150,22 @@ export default function CoursePreference() {
               .map((row) => toPreferenceCourse(row.course));
           }
 
+          const inputs = {};
+
+          for (const [key] of SEMESTER_TABS) {
+            const semester = semesterRes.data.find(
+              (row) => row.year === active[0].year && row.semester_ === key,
+            );
+            const quota = myQuotas.find((row) => row.semester.id === semester?.id);
+
+            inputs[key] = {
+              value: quota ? String(quota.quota_value) : '',
+              type: quota ? quota.quota_type : 'CREDIT',
+              unknown: false,
+            };
+          }
+
+          setQuotaInputs(inputs);
           setRankedBySemester(savedBySemester);
           setSemesterId(id);
           setActiveSemester(active[0]);
@@ -244,6 +275,95 @@ export default function CoursePreference() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function changeQuotaInput(field, value) {
+    setQuotaError('');
+
+    setQuotaInputs((current) => ({
+      ...current,
+      [selectedSemester]: {
+        ...current[selectedSemester],
+        [field]: value,
+      },
+    }));
+  }
+
+  async function saveQuota(input) {
+    const semester = semesters.find(
+      (row) => row.year === activeSemester.year && row.semester_ === selectedSemester,
+    );
+
+    if (!semester) {
+      setMessage('해당 학기 정보가 없습니다. 관리자에게 문의해주세요.');
+      return false;
+    }
+
+    const existing = quotas.find((row) => row.semester.id === semester.id);
+
+    try {
+      if (existing) {
+        const { data } = await axios.patch('/api/professor-quotas/' + existing.id, {
+          quota_type: input.type,
+          quota_value: Number(input.value),
+        });
+        setQuotas((rows) => rows.map((row) => (row.id === existing.id ? data : row)));
+      } else {
+        const { data } = await axios.post('/api/professor-quotas', {
+          professor_id: professorId,
+          semester_id: semester.id,
+          quota_type: input.type,
+          quota_value: Number(input.value),
+        });
+        setQuotas((rows) => [...rows, data]);
+      }
+      return true;
+    } catch (error) {
+      setMessage('담당 시수 저장 실패: ' + errorMessage(error));
+      return false;
+    }
+  }
+
+  function openSubmitModal() {
+    if (!semesterId || !ranked.length || busy) return;
+
+    setQuotaError('');
+    setQuotaModalOpen(true);
+  }
+
+  async function confirmSubmit() {
+    const input = quotaInputs[selectedSemester] || {};
+
+    if (!input.unknown) {
+      const value = Number(input.value);
+
+      if (input.value === '' || !Number.isInteger(value) || value < 0) {
+        setQuotaError('담당 시수를 0 이상의 정수로 입력하거나, 모름을 선택해주세요.');
+        return;
+      }
+    }
+
+    setQuotaModalOpen(false);
+
+    if (!input.unknown) {
+      const saved = await saveQuota(input);
+      if (!saved) return;
+    }
+
+    await submit();
+  }
+
+  function currentQuotaText() {
+    if (!activeSemester) return '미입력';
+
+    const semester = semesters.find(
+      (row) => row.year === activeSemester.year && row.semester_ === selectedSemester,
+    );
+    const quota = quotas.find((row) => row.semester.id === semester?.id);
+
+    if (!quota) return '미입력';
+    if (quota.quota_type === 'HOUR') return quota.quota_value + '시간';
+    return quota.quota_value + '학점';
   }
 
   function selectTab(key) {
@@ -564,6 +684,11 @@ export default function CoursePreference() {
           </section>
         ) : (
           <section>
+            <p className="course-pref-quota-current">
+              담당 시수: <strong>{currentQuotaText()}</strong>
+              <small>제출할 때 수정하거나, 설정에서 바꿀 수 있습니다.</small>
+            </p>
+
             <div className="course-pref-list-header">
               <h2>선호도 순위</h2>
             </div>
@@ -597,7 +722,7 @@ export default function CoursePreference() {
               type="button"
               className="course-pref-submit"
               disabled={busy || !semesterId || !ranked.length}
-              onClick={submit}>
+              onClick={openSubmitModal}>
               선호도 제출하기
             </button>
 
@@ -605,6 +730,60 @@ export default function CoursePreference() {
           </section>
         )}
       </div>
+      {quotaModalOpen && (
+        <div className="course-pref-modal-overlay">
+          <div className="course-pref-modal" role="dialog" aria-modal="true" aria-labelledby="quota-modal-title">
+            <h2 id="quota-modal-title">
+              {activeSemester.year}년 {selectedSemester === 'FIRST' ? '1학기' : '2학기'} 담당 시수
+            </h2>
+            <p className="course-pref-description">
+              이번 학기에 담당할 시수를 입력해주세요. 아직 모르시면 모름을 선택하세요.
+            </p>
+
+            <div className="course-pref-quota">
+              <input
+                type="number"
+                min="0"
+                aria-label="담당 시수"
+                value={quotaInputs[selectedSemester]?.value ?? ''}
+                disabled={quotaInputs[selectedSemester]?.unknown}
+                onChange={(event) => changeQuotaInput('value', event.target.value)}/>
+              <select
+                aria-label="담당 시수 단위"
+                value={quotaInputs[selectedSemester]?.type ?? 'CREDIT'}
+                disabled={quotaInputs[selectedSemester]?.unknown}
+                onChange={(event) => changeQuotaInput('type', event.target.value)}>
+                <option value="CREDIT">학점</option>
+                <option value="HOUR">시간</option>
+              </select>
+              <label className="course-pref-quota-unknown">
+                <input
+                  type="checkbox"
+                  checked={quotaInputs[selectedSemester]?.unknown ?? false}
+                  onChange={(event) => changeQuotaInput('unknown', event.target.checked)}/>
+                모름
+              </label>
+            </div>
+
+            {quotaError && <p className="course-pref-modal-error" role="alert">{quotaError}</p>}
+
+            <div className="course-pref-modal-actions">
+              <button
+                type="button"
+                className="course-pref-modal-cancel"
+                onClick={() => setQuotaModalOpen(false)}>
+                취소
+              </button>
+              <button
+                type="button"
+                className="course-pref-quota-save"
+                onClick={confirmSubmit}>
+                제출
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

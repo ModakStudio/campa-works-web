@@ -340,3 +340,110 @@
   font-weight: 600;
   border-bottom-color: #222;
 }
+
+.course-pref-quota {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.course-pref-quota input,
+.course-pref-quota select {
+  padding: 6px 8px;
+  border: 1px solid #aaa;
+  background: #fff;
+  font: inherit;
+}
+
+.course-pref-quota input {
+  width: 80px;
+}
+
+.course-pref-quota-save {
+  padding: 6px 14px;
+  border: 1px solid #000;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.course-pref-quota-save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.course-pref-quota-unknown {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.course-pref-quota-unknown input {
+  width: auto;
+}
+
+.course-pref-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.course-pref-modal {
+  width: 420px;
+  padding: 24px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.course-pref-modal h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.course-pref-modal .course-pref-description {
+  margin-bottom: 16px;
+}
+
+.course-pref-modal-error {
+  margin: 0 0 12px;
+  color: #d14343;
+  font-size: 13px;
+}
+
+.course-pref-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.course-pref-modal-cancel {
+  padding: 6px 14px;
+  border: 1px solid #aaa;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.course-pref-quota-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid #bbb;
+  background: #fff;
+  font-size: 14px;
+}
+
+.course-pref-quota-current small {
+  color: #777;
+  font-size: 12px;
+}
