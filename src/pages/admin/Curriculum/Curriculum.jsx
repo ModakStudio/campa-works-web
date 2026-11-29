@@ -5,7 +5,7 @@ import searchIcon from '../../../assets/icons/sear.png';
 
 const THIS_YEAR = new Date().getFullYear();
 const CURRENT_YEAR = THIS_YEAR + 1;
-const YEAR_TABS = [THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2];
+const YEAR_TABS = [THIS_YEAR - 2, THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1];
 const CATEGORY_LABEL = {
     MAJOR_REQUIRED: '전공필수', MAJOR_ELECTIVE: '전공', GENERAL_ELECTIVE: '교양',
     FREE_ELECTIVE: '일반선택', TEACHER_EDUCATION: '교직',

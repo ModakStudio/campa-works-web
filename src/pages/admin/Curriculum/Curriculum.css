@@ -223,6 +223,7 @@
 .year_tabs {
   display: flex;
   gap: 4px;
+  width: fit-content;
   margin-bottom: 12px;
   border-bottom: 1px solid #ddd;
 }
