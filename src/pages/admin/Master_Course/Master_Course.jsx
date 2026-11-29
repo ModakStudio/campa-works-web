@@ -41,6 +41,23 @@ export default function Course() {
   const [creatingSections, setCreatingSections] = useState(false);
   const [majorMap, setMajorMap] = useState({});
   const tableRef = useRef(null);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registerBusy, setRegisterBusy] = useState(false);
+  const [registerError, setRegisterError] = useState('');
+  const [registerCurriculums, setRegisterCurriculums] = useState([]);
+  const [createdMaster, setCreatedMaster] = useState(null);
+  const [courseForm, setCourseForm] = useState({
+    course_code: '',
+    course_name: '',
+    course_en_name: '',
+    credit: '3',
+    lecture: '3',
+    practice: '0',
+    course_type: 'UNDERGRADUATE',
+    is_core: false,
+    curriculum_id: '',
+    course_category: 'MAJOR_ELECTIVE',
+  });
 
   useLayoutEffect(() => {
     const table = tableRef.current;
@@ -347,6 +364,174 @@ export default function Course() {
             return <div className="Container">로딩 중...</div>;
         }
 
+    const openCourseRegister = async () => {
+    setSelectedCourseId(null);
+    setRegisterOpen(true);
+    setRegisterError('');
+    setRegisterBusy(true);
+
+    try {
+      const { data } = await axios.get('/api/curriculums');
+      setRegisterCurriculums(data);
+    } catch (error) {
+      setRegisterError(
+        '교육과정 조회 실패: ' +
+        (error.response?.data?.message || error.message),
+      );
+    } finally {
+      setRegisterBusy(false);
+    }
+  };
+
+  const changeCourseForm = (event) => {
+    const { name, value, type, checked } = event.target;
+
+    setCourseForm((previous) => ({
+      ...previous,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+  };
+
+  const submitCourseRegister = async (event) => {
+    event.preventDefault();
+    if (registerBusy) return;
+
+    const curriculum = registerCurriculums.find(
+      (item) => item.id === Number(courseForm.curriculum_id),
+    );
+
+    if (
+      !curriculum ||
+      offeredYear(curriculum) !== SELECTED_YEAR ||
+      curriculum.semester.semester_ !== activeSemester
+    ) {
+      setRegisterError('현재 학기에 해당하는 교육과정을 선택해주세요.');
+      return;
+    }
+
+    const credit = Number(courseForm.credit);
+    const lecture = Number(courseForm.lecture);
+    const practice = Number(courseForm.practice);
+
+    if (
+      [credit, lecture, practice].some(
+        (value) => !Number.isInteger(value) || value < 0 || value > 2147483647,
+      )
+    ) {
+      setRegisterError('학점, 이론, 실습은 0 이상의 정수로 입력해주세요.');
+      return;
+    }
+
+    if (!courseForm.course_code.trim() || !courseForm.course_name.trim()) {
+      setRegisterError('과목코드와 과목명을 입력해주세요.');
+      return;
+    }
+
+    setRegisterBusy(true);
+    setRegisterError('');
+
+    try {
+      let master = createdMaster;
+
+      if (!master) {
+        const { data } = await axios.post('/api/master-courses', {
+          course_code: courseForm.course_code.trim(),
+          course_name: courseForm.course_name.trim(),
+          course_en_name: courseForm.course_en_name.trim(),
+          credit,
+          lecture,
+          practice,
+          course_type: courseForm.course_type,
+          is_core: courseForm.is_core,
+          course_status: 'ACTIVE',
+        });
+
+        master = data;
+        setCreatedMaster(data);
+        setCourseList((previous) => [...previous, data]);
+      }
+
+      let connection;
+
+      try {
+        const { data } = await axios.post('/api/course-curriculums', {
+          master_course_id: master.id,
+          curriculum_id: curriculum.id,
+          course_category: courseForm.course_category,
+        });
+        connection = data;
+      } catch (error) {
+        if (error.response?.status !== 409) throw error;
+
+        const { data } = await axios.get('/api/course-curriculums', {
+          params: {
+            master_course_id: master.id,
+            curriculum_id: curriculum.id,
+          },
+        });
+
+        connection = data.find(
+          (item) =>
+            item.master_course_id.id === master.id &&
+            item.curriculum.id === curriculum.id,
+        );
+
+        if (!connection) throw error;
+      }
+
+      const key = SELECTED_YEAR + '-' + activeSemester;
+
+      setSemesterMap((previous) => ({
+        ...previous,
+        [master.id]: [...new Set([...(previous[master.id] || []), key])],
+      }));
+
+      setMajorMap((previous) => {
+        const entries = previous[master.id]?.[key] || [];
+
+        return {
+          ...previous,
+          [master.id]: {
+            ...previous[master.id],
+            [key]: [
+              ...entries.filter((item) => item.ccId !== connection.id),
+              {
+                name: curriculum.major.major_name,
+                grade: curriculum.grade,
+                category: connection.course_category,
+                ccId: connection.id,
+              },
+            ],
+          },
+        };
+      });
+
+      setRegisterOpen(false);
+      setCreatedMaster(null);
+      setCourseForm({
+        course_code: '',
+        course_name: '',
+        course_en_name: '',
+        credit: '3',
+        lecture: '3',
+        practice: '0',
+        course_type: 'UNDERGRADUATE',
+        is_core: false,
+        curriculum_id: '',
+        course_category: 'MAJOR_ELECTIVE',
+      });
+
+      alert('과목을 등록했습니다. 분반은 최소 1분반 생성 버튼으로 추가해주세요.');
+    } catch (error) {
+      setRegisterError(
+        '등록 실패: ' +
+        (error.response?.data?.message || error.message),
+      );
+    } finally {
+      setRegisterBusy(false);
+    }
+  }
+
     return (
         <div className="Container">
             <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileChange} accept=".xlsx, .xls" />
@@ -365,7 +550,7 @@ export default function Course() {
                         <span className="btn_icon">+</span>
                         과목 다중 등록
                     </button>
-                    <button className="btn">
+                    <button type="button" className="btn" onClick={openCourseRegister}>
                         <span className="btn_icon">+</span>
                         과목 등록
                     </button>
@@ -493,6 +678,164 @@ export default function Course() {
                     </>
                 )}
             </aside>
+
+                        {registerOpen && (
+              <>
+                <div
+                  className="registration-overlay"
+                  onClick={() => {
+                    if (!registerBusy) setRegisterOpen(false);
+                  }}
+                />
+
+                <aside
+                  className="registration-panel"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="course-register-title"
+                >
+                  <div className="registration-header">
+                    <h2 id="course-register-title">과목 등록</h2>
+                    <button
+                      type="button"
+                      className="registration-close"
+                      onClick={() => setRegisterOpen(false)}
+                      disabled={registerBusy}
+                      aria-label="닫기"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <form className="registration-form" onSubmit={submitCourseRegister}>
+                    <fieldset disabled={registerBusy || createdMaster !== null}>
+                      <label>
+                        과목코드
+                        <input
+                          name="course_code"
+                          value={courseForm.course_code}
+                          onChange={changeCourseForm}
+                          required
+                        />
+                      </label>
+
+                      <label>
+                        과목명
+                        <input
+                          name="course_name"
+                          value={courseForm.course_name}
+                          onChange={changeCourseForm}
+                          required
+                        />
+                      </label>
+
+                      <label>
+                        영문 과목명
+                        <input
+                          name="course_en_name"
+                          value={courseForm.course_en_name}
+                          onChange={changeCourseForm}
+                        />
+                      </label>
+
+                      <div className="registration-numbers">
+                        {[
+                          ['credit', '학점'],
+                          ['lecture', '이론'],
+                          ['practice', '실습'],
+                        ].map(([name, label]) => (
+                          <label key={name}>
+                            {label}
+                            <input
+                              type="number"
+                              name={name}
+                              min="0"
+                              max="2147483647"
+                              step="1"
+                              value={courseForm[name]}
+                              onChange={changeCourseForm}
+                              required
+                            />
+                          </label>
+                        ))}
+                      </div>
+
+                      <label>
+                        학부 / 대학원
+                        <select
+                          name="course_type"
+                          value={courseForm.course_type}
+                          onChange={changeCourseForm}>
+                          <option value="UNDERGRADUATE">학부</option>
+                          <option value="GRADUATE">대학원</option>
+                        </select>
+                      </label>
+
+                      <label className="registration-checkbox">
+                        <input
+                          type="checkbox"
+                          name="is_core"
+                          checked={courseForm.is_core}
+                          onChange={changeCourseForm}
+                        />
+                        코어 과목
+                      </label>
+                    </fieldset>
+
+                    {createdMaster && (
+                      <p>과목 정보는 저장됐습니다. 교육과정 연결을 완료해주세요.</p>
+                    )}
+
+                    <fieldset disabled={registerBusy}>
+                      <label>
+                        교육과정
+                        <select
+                          name="curriculum_id"
+                          value={courseForm.curriculum_id}
+                          onChange={changeCourseForm}
+                          required
+                        >
+                          <option value="">교육과정 선택</option>
+                          {registerCurriculums
+                            .filter(
+                              (item) =>
+                                offeredYear(item) === SELECTED_YEAR &&
+                                item.semester.semester_ === activeSemester,
+                            )
+                            .map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.semester.year}년 교육과정 /{' '}
+                                {item.major.major_name} / {item.grade}학년
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+
+                      <label>
+                        이수구분
+                        <select
+                          name="course_category"
+                          value={courseForm.course_category}
+                          onChange={changeCourseForm}
+                        >
+                          <option value="MAJOR_REQUIRED">전공필수</option>
+                          <option value="MAJOR_ELECTIVE">전공선택</option>
+                          <option value="GENERAL_ELECTIVE">교양</option>
+                          <option value="FREE_ELECTIVE">자유선택</option>
+                          <option value="TEACHER_EDUCATION">교직</option>
+                        </select>
+                      </label>
+                    </fieldset>
+
+                    {registerError && <p role="alert">{registerError}</p>}
+
+                    <button type="submit" className="btn" disabled={registerBusy}>
+                      {registerBusy ? '처리 중…' : createdMaster ? '교육과정 연결' : '등록'}
+                    </button>
+                  </form>
+                </aside>
+              </>
+            )}
         </div>
     );
 }
