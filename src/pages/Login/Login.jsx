@@ -45,7 +45,7 @@ export default function Login()
                         if(ProInfo)
                         {
                             sessionStorage.setItem('professorId', ProInfo.id);
-                            navigate('/professor/setting');
+                            navigate('/professor/dashboard');
                         }
                     }
 
