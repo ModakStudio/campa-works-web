@@ -5,12 +5,17 @@ import axios from 'axios';
 import downloadIcon from '../../../assets/icons/down.png';
 import searchIcon from '../../../assets/icons/sear.png';
 
+const SEMESTER_YEAR = new Date().getFullYear() + 1;
+const SEMESTER_TABS = [['FIRST', '1학기'], ['SECOND', '2학기']];
+
 export default function Course() {
   const [searchTerm, setSearchTerm] = useState('');
   const [courseList, setCourseList] = useState([]);
   const [loading, setLoading] = useState(true);
   const fileInputRef = useRef(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [activeSemester, setActiveSemester] = useState('FIRST');
+  const [semesterMap, setSemesterMap] = useState({});
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'}));
@@ -19,8 +24,20 @@ export default function Course() {
   useEffect(() => {
     const fetchCourses = async () => {
         try {
-                const response = await axios.get('/api/master-courses');
-                setCourseList(response.data);
+                const [courseRes, ccRes] = await Promise.all([
+                    axios.get('/api/master-courses'),
+                    axios.get('/api/course-curriculums'),
+                ]);
+                const map = {};
+                ccRes.data.forEach((cc) => {
+                    const id = cc.master_course_id?.id;
+                    const semester = cc.curriculum?.semester;
+                    if (id == null || semester?.year !== SEMESTER_YEAR) return;
+                    map[id] ||= [];
+                    if (!map[id].includes(semester.semester_)) map[id].push(semester.semester_);
+                });
+                setCourseList(courseRes.data);
+                setSemesterMap(map);
             } catch (error) {
                 console.error('Error fetching courses:', error);
             } finally {
@@ -32,7 +49,9 @@ export default function Course() {
 
 
     const filteredCourses = courseList.filter(
-        (course) => course.course_name?.toLowerCase().includes(searchTerm.toLowerCase()) || course.course_code?.toLowerCase().includes(searchTerm.toLowerCase()));
+        (course) =>
+            semesterMap[course.id]?.includes(activeSemester) &&
+            (course.course_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||course.course_code?.toLowerCase().includes(searchTerm.toLowerCase())));
 
     const sortedCourses = [...filteredCourses].sort((a, b) => {
         if (!sortConfig.key) return 0;
@@ -201,6 +220,20 @@ export default function Course() {
                     type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
             </div>
 
+            <div className="semester_tabs" role="tablist">
+                {SEMESTER_TABS.map(([key, label]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeSemester === key}
+                        className={`semester_tab ${activeSemester === key ? 'active' : ''}`}
+                        onClick={() => setActiveSemester(key)}>
+                        {label}
+                    </button>
+                ))}
+            </div>
+
             <div className="table_container">
                 <table className="course_table">
                 <thead>
@@ -242,7 +275,7 @@ export default function Course() {
                             <td className="col_name">{course.course_name}</td>
                             <td className="bcourse_code">{course.course_code || '-'}</td>
                             <td>{course.curriculum?.major?.name || '-'}</td>
-                            <td>{course.curriculum?.semester?.name || (course.semester ? `${course.semester}학기` : '-')}</td>
+                            <td>{(semesterMap[course.id] || []).map((s) => (s === 'FIRST' ? '1학기' : '2학기')).join(', ') || '-'}</td>
                             <td>{course.credit ?? 0}</td>
                             <td>{course.lecture ?? 0}</td>
                             <td>{course.practice ?? 0}</td>

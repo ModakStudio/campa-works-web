@@ -155,3 +155,26 @@
 .course_table tbody tr:hover{
   background-color: #f9f9f9;
 }
+
+.semester_tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #ddd;
+}
+
+.semester_tab {
+  padding: 8px 20px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: #888;
+}
+
+.semester_tab.active {
+  color: #222;
+  font-weight: 600;
+  border-bottom-color: #222;
+}
