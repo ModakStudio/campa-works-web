@@ -1,6 +1,12 @@
 import './TimetablePre.css';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {useNavigate} from 'react-router-dom';
+import axios from 'axios';
+
+const SEMESTER_TABS = [['FIRST', '1학기'], ['SECOND', '2학기']];
+const TARGET_YEAR = new Date().getFullYear() + 1;
+const emptySlot = () => ({ day_of_week: 'MON', start_time: '09:00', end_time: '10:15' });
+const hhmm = (time) => (time || '').slice(0, 5);
 
 export default function TimetablePre() {
     const navigate = useNavigate();
@@ -24,1159 +30,129 @@ export default function TimetablePre() {
         '#FFBAE1'
     ];
 
-    const buildingData = {
-        'IT5호관': {
-            '3층': ['342', '345', '348', '351'],
-            '2층': ['245', '248', '251'],
-            '지하 1층': ['B101','B102']
-        },
+    const [selectedBuilding, setSelectedBuilding] = useState('');
+    const [selectedFloor, setSelectedFloor] = useState('');
+    const [classrooms, setClassrooms] = useState([]);
+    const [timetables, setTimetables] = useState([]);
+    const [selectedSemester, setSelectedSemester] = useState('FIRST');
+    const [models, setModels] = useState([]);
+    const [panelOpen, setPanelOpen] = useState(false);
+    const [slots, setSlots] = useState([emptySlot()]);
+    const [saving, setSaving] = useState(false);
 
-        'IT4호관': {
-            '1층': ['104', '108']
-        },
-
-        'E9호관': {
-            '5층': ['521']
-        },
+    const fetchModels = async () => {
+        try {
+            setModels((await axios.get('/api/basic-timetables')).data);
+        } catch (error) {
+            console.error('Error fetching basic timetables:', error);
+        }
     };
 
-    const [selectedBuilding, setSelectedBuilding] = useState('IT5호관');
-    const [selectedFloor, setSelectedFloor] = useState('3층');
-
-    
-    const timetable = [
-        {
-            id: 1,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '알고리즘 개론',
-            professor_name: '김철수',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 1,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '알고리즘 개론',
-            professor_name: '김철수',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 2,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '운영체제',
-            professor_name: '박민수',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 2,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '운영체제',
-            professor_name: '박민수',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 3,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '컴퓨터구조',
-            professor_name: '최민석',
-            day_of_week: 'MON',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 3,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '컴퓨터구조',
-            professor_name: '최민석',
-            day_of_week: 'WED',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-        {
-            id: 4,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '인공지능',
-            professor_name: '이준혁',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 4,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B101',
-            course_name: '인공지능',
-            professor_name: '이준혁',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT5호관 지하 1층 - B102
-        // ==================================================
-
-        {
-            id: 5,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '자료구조',
-            professor_name: '홍길동',
-            day_of_week: 'MON',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 5,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '자료구조',
-            professor_name: '홍길동',
-            day_of_week: 'WED',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 6,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '네트워크',
-            professor_name: '김민준',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 6,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '네트워크',
-            professor_name: '김민준',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 7,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '소프트웨어공학',
-            professor_name: '박준호',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 7,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '소프트웨어공학',
-            professor_name: '박준호',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 8,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '정보보안',
-            professor_name: '김도윤',
-            day_of_week: 'TUE',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 8,
-            building: 'IT5호관',
-            floor: '지하 1층',
-            room: 'B102',
-            course_name: '정보보안',
-            professor_name: '김도윤',
-            day_of_week: 'THU',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-
-        // ==================================================
-        // IT5호관 2층 - 245
-        // ==================================================
-
-        {
-            id: 9,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '프로그래밍언어',
-            professor_name: '이현수',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 9,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '프로그래밍언어',
-            professor_name: '이현수',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 10,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '웹프로그래밍',
-            professor_name: '한지우',
-            day_of_week: 'TUE',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 10,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '웹프로그래밍',
-            professor_name: '한지우',
-            day_of_week: 'THU',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 11,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '객체지향프로그래밍',
-            professor_name: '최유진',
-            day_of_week: 'MON',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 11,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '객체지향프로그래밍',
-            professor_name: '최유진',
-            day_of_week: 'WED',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-        {
-            id: 12,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '클라우드컴퓨팅',
-            professor_name: '정우진',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 12,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '245',
-            course_name: '클라우드컴퓨팅',
-            professor_name: '정우진',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT5호관 2층 - 248
-        // ==================================================
-
-        {
-            id: 13,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '수치해석',
-            professor_name: '김명영',
-            day_of_week: 'MON',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 13,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '수치해석',
-            professor_name: '김명영',
-            day_of_week: 'WED',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 14,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '컴퓨터그래픽스',
-            professor_name: '이수현',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 14,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '컴퓨터그래픽스',
-            professor_name: '이수현',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 15,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '모바일프로그래밍',
-            professor_name: '박지훈',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 15,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '모바일프로그래밍',
-            professor_name: '박지훈',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 16,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '빅데이터분석',
-            professor_name: '이서연',
-            day_of_week: 'TUE',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 16,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '248',
-            course_name: '빅데이터분석',
-            professor_name: '이서연',
-            day_of_week: 'THU',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-
-        // ==================================================
-        // IT5호관 2층 - 251
-        // ==================================================
-
-        // 데이터베이스 - 4시간
-        {
-            id: 17,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '데이터베이스',
-            professor_name: '이영희',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '13:00'
-        },
-
-        {
-            id: 18,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '데이터마이닝',
-            professor_name: '박현우',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 18,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '데이터마이닝',
-            professor_name: '박현우',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 19,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '리눅스시스템',
-            professor_name: '정현석',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 19,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '리눅스시스템',
-            professor_name: '정현석',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 20,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '서버프로그래밍',
-            professor_name: '이정민',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 20,
-            building: 'IT5호관',
-            floor: '2층',
-            room: '251',
-            course_name: '서버프로그래밍',
-            professor_name: '이정민',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT5호관 3층 - 342
-        // ==================================================
-
-        {
-            id: 21,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '머신러닝',
-            professor_name: '정민지',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 21,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '머신러닝',
-            professor_name: '정민지',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 22,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '컴퓨터비전',
-            professor_name: '김성현',
-            day_of_week: 'TUE',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 22,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '컴퓨터비전',
-            professor_name: '김성현',
-            day_of_week: 'THU',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 23,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '딥러닝',
-            professor_name: '이정훈',
-            day_of_week: 'MON',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 23,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '딥러닝',
-            professor_name: '이정훈',
-            day_of_week: 'WED',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-        {
-            id: 24,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '자연어처리',
-            professor_name: '박서준',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 24,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '342',
-            course_name: '자연어처리',
-            professor_name: '박서준',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT5호관 3층 - 345
-        // ==================================================
-
-        // 자바프로그래밍 - 4시간
-        {
-            id: 25,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '자바프로그래밍',
-            professor_name: '김지훈',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '13:00'
-        },
-
-        {
-            id: 26,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '정보통신개론',
-            professor_name: '김동현',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 26,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '정보통신개론',
-            professor_name: '김동현',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 27,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '임베디드시스템',
-            professor_name: '최성민',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 27,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '임베디드시스템',
-            professor_name: '최성민',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 28,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '사물인터넷',
-            professor_name: '윤지호',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 28,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '345',
-            course_name: '사물인터넷',
-            professor_name: '윤지호',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT5호관 3층 - 348
-        // ==================================================
-
-        {
-            id: 29,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '확률및통계',
-            professor_name: '이은지',
-            day_of_week: 'MON',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 29,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '확률및통계',
-            professor_name: '이은지',
-            day_of_week: 'WED',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 30,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '선형대수',
-            professor_name: '김태현',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 30,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '선형대수',
-            professor_name: '김태현',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 31,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '데이터사이언스',
-            professor_name: '김서준',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 31,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '데이터사이언스',
-            professor_name: '김서준',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 32,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '컴퓨터개론',
-            professor_name: '이민호',
-            day_of_week: 'TUE',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 32,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '348',
-            course_name: '컴퓨터개론',
-            professor_name: '이민호',
-            day_of_week: 'THU',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-
-        // ==================================================
-        // IT5호관 3층 - 351
-        // ==================================================
-
-        // 프로그래밍 기초설계 - 4시간
-        {
-            id: 33,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: '프로그래밍 기초설계',
-            professor_name: '정설희',
-            day_of_week: 'WED',
-            start_time: '14:00',
-            end_time: '18:00'
-        },
-
-        {
-            id: 34,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: 'C프로그래밍',
-            professor_name: '김유진',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 34,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: 'C프로그래밍',
-            professor_name: '김유진',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 35,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: 'UX/UI디자인',
-            professor_name: '이지민',
-            day_of_week: 'TUE',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 35,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: 'UX/UI디자인',
-            professor_name: '이지민',
-            day_of_week: 'THU',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 36,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: '게임프로그래밍',
-            professor_name: '김동현',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 36,
-            building: 'IT5호관',
-            floor: '3층',
-            room: '351',
-            course_name: '게임프로그래밍',
-            professor_name: '김동현',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT4호관 1층 - 104
-        // ==================================================
-
-        {
-            id: 37,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '소프트웨어개론',
-            professor_name: '박지성',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 37,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '소프트웨어개론',
-            professor_name: '박지성',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 38,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '오픈소스SW',
-            professor_name: '김준수',
-            day_of_week: 'TUE',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 38,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '오픈소스SW',
-            professor_name: '김준수',
-            day_of_week: 'THU',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 39,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '인터넷프로그래밍',
-            professor_name: '최현우',
-            day_of_week: 'MON',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 39,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '인터넷프로그래밍',
-            professor_name: '최현우',
-            day_of_week: 'WED',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-        {
-            id: 40,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '정보처리개론',
-            professor_name: '정수민',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 40,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '104',
-            course_name: '정보처리개론',
-            professor_name: '정수민',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-
-        // ==================================================
-        // IT4호관 1층 - 108
-        // ==================================================
-
-        {
-            id: 41,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '컴퓨팅사고',
-            professor_name: '이정민',
-            day_of_week: 'MON',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 41,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '컴퓨팅사고',
-            professor_name: '이정민',
-            day_of_week: 'WED',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 42,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '기초프로그래밍',
-            professor_name: '박수진',
-            day_of_week: 'TUE',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 42,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '기초프로그래밍',
-            professor_name: '박수진',
-            day_of_week: 'THU',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 43,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '디지털콘텐츠',
-            professor_name: '김서연',
-            day_of_week: 'MON',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 43,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: '디지털콘텐츠',
-            professor_name: '김서연',
-            day_of_week: 'WED',
-            start_time: '16:30',
-            end_time: '18:00'
-        },
-
-        {
-            id: 44,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: 'IT융합개론',
-            professor_name: '최지훈',
-            day_of_week: 'TUE',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 44,
-            building: 'IT4호관',
-            floor: '1층',
-            room: '108',
-            course_name: 'IT융합개론',
-            professor_name: '최지훈',
-            day_of_week: 'THU',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-
-        // ==================================================
-        // E9호관 5층 - 521
-        // ==================================================
-
-        {
-            id: 45,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '디자인 설계',
-            professor_name: '정설희',
-            day_of_week: 'MON',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-        {
-            id: 45,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '디자인 설계',
-            professor_name: '정설희',
-            day_of_week: 'WED',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-
-        {
-            id: 46,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '캡스톤디자인',
-            professor_name: '김태훈',
-            day_of_week: 'TUE',
-            start_time: '10:30',
-            end_time: '12:00'
-        },
-        {
-            id: 46,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '캡스톤디자인',
-            professor_name: '김태훈',
-            day_of_week: 'THU',
-            start_time: '09:00',
-            end_time: '10:30'
-        },
-
-        {
-            id: 47,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: 'VR/AR콘텐츠',
-            professor_name: '박서현',
-            day_of_week: 'MON',
-            start_time: '13:30',
-            end_time: '15:00'
-        },
-        {
-            id: 47,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: 'VR/AR콘텐츠',
-            professor_name: '박서현',
-            day_of_week: 'WED',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-
-        {
-            id: 48,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '메타버스개론',
-            professor_name: '이재현',
-            day_of_week: 'TUE',
-            start_time: '15:00',
-            end_time: '16:30'
-        },
-        {
-            id: 48,
-            building: 'E9호관',
-            floor: '5층',
-            room: '521',
-            course_name: '메타버스개론',
-            professor_name: '이재현',
-            day_of_week: 'THU',
-            start_time: '16:30',
-            end_time: '18:00'
+    useEffect(() => {
+        const loadAll = async () => {
+            try {
+                const [classroomRes, timetableRes, modelRes] = await Promise.all([
+                    axios.get('/api/classrooms'),
+                    axios.get('/api/timetables'),
+                    axios.get('/api/basic-timetables'),
+                ]);
+                setClassrooms(classroomRes.data);
+                setTimetables(timetableRes.data);
+                setModels(modelRes.data);
+            } catch (error) {
+                console.error('Error fetching timetable data:', error);
+            }
+        };
+        loadAll();
+    }, []);
+
+    const dayLabel = (key) => days.find((d) => d.key === key)?.label || key;
+
+    const updateSlot = (index, field, value) => {
+        setSlots((prev) => prev.map((slot, i) => (i === index ? { ...slot, [field]: value } : slot)));
+    };
+
+    const handleSaveModel = async (e) => {
+        e.preventDefault();
+        if (slots.length === 0) return alert('수업 칸을 하나 이상 추가해주세요.');
+        if (slots.some((slot) => !slot.start_time || !slot.end_time || slot.start_time >= slot.end_time)) {
+            return alert('각 칸의 종료 시각은 시작 시각보다 늦어야 합니다.');
         }
-    ];
+        setSaving(true);
+        try {
+            await axios.post('/api/basic-timetables', {
+                slots: slots.map((slot) => ({
+                    day_of_week: slot.day_of_week,
+                    start_time: `${slot.start_time}:00`,
+                    end_time: `${slot.end_time}:00`,
+                })),
+            });
+            await fetchModels();
+            setSlots([emptySlot()]);
+        } catch (error) {
+            alert('모형 등록 실패\n' + (error.response?.data?.message || error.message));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDeleteModel = async (model) => {
+        if (!window.confirm(`모형 #${model.id}을 삭제할까요?`)) return;
+        try {
+            await axios.delete(`/api/basic-timetables/${model.id}`);
+            await fetchModels();
+        } catch (error) {
+            alert('모형 삭제 실패\n' + (error.response?.data?.message || error.message));
+        }
+    };
+
+
+    const floorOf = (room) => {
+        if (/^B\d/i.test(room)) return `지하 ${room[1]}층`;
+        const digit = room.match(/^\d/);
+        return digit ? `${digit[0]}층` : '기타';
+    };
+    const floorRank = (floor) => {
+        if (floor.startsWith('지하')) return -Number(floor.match(/\d+/)[0]);
+        const number = floor.match(/\d+/);
+        return number ? Number(number[0]) : -99;
+    };
+
+    const buildingData = {};
+    classrooms.forEach((classroom) => {
+        const floor = floorOf(classroom.room);
+        buildingData[classroom.building] ||= {};
+        (buildingData[classroom.building][floor] ||= []).push(classroom.room);
+    });
+    Object.values(buildingData).forEach((floors) => {
+        Object.values(floors).forEach((rooms) => rooms.sort((x, y) => x.localeCompare(y, 'ko', { numeric: true })));
+    });
+    const buildingNames = Object.keys(buildingData).sort();
+    const floorNames = (building) => Object.keys(buildingData[building] || {}).sort((x, y) => floorRank(y) - floorRank(x));
+
+    const currentBuilding = buildingData[selectedBuilding] ? selectedBuilding : buildingNames[0] || '';
+    const currentFloor = buildingData[currentBuilding]?.[selectedFloor] ? selectedFloor : floorNames(currentBuilding)[0] || '';
+
+    const timetable = timetables
+        .filter((item) => {
+            const curriculum = item.assignment?.course?.course_curriculum?.curriculum;
+            return curriculum?.semester?.semester_ === selectedSemester &&
+                curriculum.semester.year + curriculum.grade - 1 === TARGET_YEAR;
+        })
+        .map((item) => ({
+            id: item.assignment.course.id,
+            building: item.classroom.building,
+            floor: floorOf(item.classroom.room),
+            room: item.classroom.room,
+            course_name: item.assignment.course.course_curriculum.master_course_id?.course_name || '-',
+            professor_name: item.assignment.professor?.user?.username || '-',
+            day_of_week: item.day_of_week,
+            start_time: item.start_time.slice(0, 5),
+            end_time: item.end_time.slice(0, 5),
+        }));
 
     const getCourseColor = (id) => {
-        return courseColors[(id -1) % courseColors.length];
+        return courseColors[(id - 1) % courseColors.length];
     };
 
     const timeToMinutes = (time) => {
@@ -1196,55 +172,74 @@ export default function TimetablePre() {
 
     const handleBuildingChange = (building) => {
         setSelectedBuilding(building);
-        const floors = Object.keys(buildingData[building]);
-        setSelectedFloor(floors[0]);
+        setSelectedFloor(floorNames(building)[0] || '');
     };
 
     const handleRoomClick = (room) => {
         const roomTimetable = timetable.filter(
             (item) =>
-                item.building === selectedBuilding &&
-                item.floor === selectedFloor &&
+                item.building === currentBuilding &&
+                item.floor === currentFloor &&
                 item.room === room
         );
-        navigate(`/timetable/${encodeURIComponent(selectedBuilding)}/${encodeURIComponent(selectedFloor)}/${encodeURIComponent(room)}`, {
+        navigate(`/timetable/${encodeURIComponent(currentBuilding)}/${encodeURIComponent(currentFloor)}/${encodeURIComponent(room)}`, {
             state: {
                 timetable: roomTimetable
             }
         });
     };
 
-    const rooms = buildingData[selectedBuilding]?.[selectedFloor] || [];
+    const rooms = buildingData[currentBuilding]?.[currentFloor] || [];
 
     return (
         <div className="room_timetable_container">
-            <div className="room_timetable_header">
-                <h1>시간표 관리</h1>
-                <p>시간표를 확인하고 관리할 수 있습니다.</p>
+            <div className="room_timetable_top">
+                <div className="room_timetable_header">
+                    <h1>시간표 관리</h1>
+                    <p>시간표를 확인하고 관리할 수 있습니다.</p>
+                </div>
+                <button type="button" className="model_btn" onClick={() => setPanelOpen(true)}>
+                    <span>+</span>
+                    기본 시간 모형
+                </button>
             </div>
 
-            <div className="filter_group">
-                {Object.keys(buildingData).map((building) => (
+            <div className="semester_tabs" role="tablist" aria-label="학기">
+                {SEMESTER_TABS.map(([key, label]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedSemester === key}
+                        className={`semester_tab ${selectedSemester === key ? 'active' : ''}`}
+                        onClick={() => setSelectedSemester(key)}>
+                            {label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="semester_tabs" role="tablist" aria-label="건물">
+                {buildingNames.map((building) => (
                     <button
                         key={building}
                         type="button"
-                        className={
-                            selectedBuilding === building ? 'filter_btn active' : 'filter_btn'
-                        }
+                        role="tab"
+                        aria-selected={currentBuilding === building}
+                        className={`semester_tab ${currentBuilding === building ? 'active' : ''}`}
                         onClick={() => handleBuildingChange(building)}>
                             {building}
                     </button>
                 ))}
             </div>
 
-            <div className="filter_group floor_group">
-                {Object.keys(buildingData[selectedBuilding] || {}).map((floor) => (
+            <div className="semester_tabs floor_group" role="tablist" aria-label="층">
+                {floorNames(currentBuilding).map((floor) => (
                     <button
                         key={floor}
                         type="button"
-                        className={
-                            selectedFloor === floor ? 'filter_btn active' : 'filter_btn'
-                        }
+                        role="tab"
+                        aria-selected={currentFloor === floor}
+                        className={`semester_tab ${currentFloor === floor ? 'active' : ''}`}
                         onClick={() => setSelectedFloor(floor)}>
                             {floor}
                     </button>
@@ -1255,8 +250,8 @@ export default function TimetablePre() {
                 {rooms.map((room) => {
                     const roomTimetable = timetable.filter(
                         (item) =>
-                            item.building === selectedBuilding &&
-                            item.floor === selectedFloor &&
+                            item.building === currentBuilding &&
+                            item.floor === currentFloor &&
                             item.room === room
                     );
                 return (
@@ -1315,6 +310,58 @@ export default function TimetablePre() {
                 );
             })}
         </div>
+
+        {panelOpen && <div className="panel_overlay" onClick={() => setPanelOpen(false)} />}
+        <aside className={`side_panel ${panelOpen ? 'open' : ''}`} aria-hidden={!panelOpen}>
+            <div className="panel_header">
+                <h2>기본 시간 모형</h2>
+                <button type="button" className="panel_close" onClick={() => setPanelOpen(false)} aria-label="닫기">×</button>
+            </div>
+
+            <section className="panel_section">
+                <h3>새 모형</h3>
+                <form onSubmit={handleSaveModel}>
+                    {slots.map((slot, index) => (
+                        <div className="slot_row" key={index}>
+                            <select value={slot.day_of_week} onChange={(e) => updateSlot(index, 'day_of_week', e.target.value)} aria-label="요일">
+                                {days.map((day) => (
+                                    <option key={day.key} value={day.key}>{day.label}</option>
+                                ))}
+                            </select>
+                            <input type="time" value={slot.start_time} onChange={(e) => updateSlot(index, 'start_time', e.target.value)} aria-label="시작 시각" />
+                            <span>~</span>
+                            <input type="time" value={slot.end_time} onChange={(e) => updateSlot(index, 'end_time', e.target.value)} aria-label="종료 시각" />
+                            <button type="button" className="slot_remove" onClick={() => setSlots((prev) => prev.filter((_, i) => i !== index))} aria-label="칸 삭제">×</button>
+                        </div>
+                    ))}
+                    <div className="slot_actions">
+                        <button type="button" className="model_btn outline" onClick={() => setSlots((prev) => [...prev, emptySlot()])}>+ 칸 추가</button>
+                        <button type="submit" className="model_btn" disabled={saving}>저장</button>
+                    </div>
+                </form>
+            </section>
+
+            <section className="panel_section">
+                <h3>등록된 모형 ({models.length})</h3>
+                {models.length > 0 ? (
+                    <ul className="model_list">
+                        {models.map((model) => (
+                            <li key={model.id}>
+                                <div>
+                                    <span className="model_name">#{model.id} · {model.total_min}분</span>
+                                    <span className="model_slots">
+                                        {model.slots.map((slot) => `${dayLabel(slot.day_of_week)} ${hhmm(slot.start_time)}~${hhmm(slot.end_time)}`).join(' / ')}
+                                    </span>
+                                </div>
+                                <button type="button" className="slot_remove" onClick={() => handleDeleteModel(model)} aria-label={`모형 ${model.id} 삭제`}>×</button>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="panel_empty">등록된 모형이 없습니다.</p>
+                )}
+            </section>
+        </aside>
     </div>
     );
 }
