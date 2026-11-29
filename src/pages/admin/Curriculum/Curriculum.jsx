@@ -29,6 +29,11 @@ export default function Curriculum() {
     const [panelOpen, setPanelOpen] = useState(false);
     const [form, setForm] = useState(emptyForm);
     const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
+    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+
+    const handleSort = (key) => {
+        setSortConfig((prev) => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
+    };
 
     useEffect(() => {
         const fetchAll = async () => {
@@ -78,6 +83,32 @@ export default function Curriculum() {
             `${c.grade}학년`.includes(searchTerm) ||
             course?.course_name?.toLowerCase().includes(term) ||
             course?.course_code?.toLowerCase().includes(term));
+
+    const compareValues = (a, b) => {
+        if (typeof a === 'number' && typeof b === 'number') return a - b;
+        if (typeof a === 'boolean') return a === b ? 0 : a ? -1 : 1;
+        return String(a).localeCompare(String(b), 'ko', { numeric: true });
+    };
+
+    const sortValue = ({ curriculum: c, course, category }) => {
+        switch (sortConfig.key) {
+            case 'semester': return c.semester?.semester_ === 'FIRST' ? 1 : 2;
+            case 'major': return c.major?.major_name || '';
+            case 'grade': return c.grade;
+            case 'code': return course?.course_code || '';
+            case 'name': return course?.course_name || '';
+            case 'credit': return course?.credit ?? -1;
+            case 'category': return category ? Object.keys(CATEGORY_LABEL).indexOf(category) : 99;
+            default: return 0;
+        }
+    };
+
+    const sortedList = sortConfig.key
+        ? [...filteredList].sort((a, b) => {
+            const result = compareValues(sortValue(a), sortValue(b));
+            return sortConfig.direction === 'asc' ? result : -result;
+        })
+        : filteredList;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -191,18 +222,32 @@ export default function Curriculum() {
                     <thead>
                         <tr>
                             <th style={{ width: '5%' }}>#</th>
-                            <th style={{ width: '11%' }}>학기</th>
-                            <th style={{ width: '14%' }}>전공</th>
-                            <th style={{ width: '6%' }}>학년</th>
-                            <th style={{ width: '10%' }}>과목코드</th>
-                            <th>과목명</th>
-                            <th style={{ width: '7%' }}>학점</th>
-                            <th style={{ width: '8%' }}>교과구분</th>
+                            <th style={{ width: '11%', cursor: 'pointer' }} onClick={() => handleSort('semester')}>
+                                학기 {sortConfig.key === 'semester' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ width: '14%', cursor: 'pointer' }} onClick={() => handleSort('major')}>
+                                전공 {sortConfig.key === 'major' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ width: '6%', cursor: 'pointer' }} onClick={() => handleSort('grade')}>
+                                학년 {sortConfig.key === 'grade' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ width: '10%', cursor: 'pointer' }} onClick={() => handleSort('code')}>
+                                과목코드 {sortConfig.key === 'code' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ cursor: 'pointer' }} onClick={() => handleSort('name')}>
+                                과목명 {sortConfig.key === 'name' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ width: '7%', cursor: 'pointer' }} onClick={() => handleSort('credit')}>
+                                학점 {sortConfig.key === 'credit' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
+                            <th style={{ width: '8%', cursor: 'pointer' }} onClick={() => handleSort('category')}>
+                                교과구분 {sortConfig.key === 'category' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredList.length > 0 ? (
-                            filteredList.map(({ key, curriculum: c, course, category }, index) => (
+                            sortedList.map(({ key, curriculum: c, course, category }, index) => (
                                 <tr key={key}>
                                     <td className="col_id">{String(index + 1).padStart(3, '0')}</td>
                                     <td>{semesterText(c.semester)}</td>

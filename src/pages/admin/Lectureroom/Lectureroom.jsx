@@ -12,6 +12,11 @@ export default function Lectureroom() {
     const fileInputRef = useRef(null);
     const [panelOpen, setPanelOpen] = useState(false);
     const [form, setForm] = useState({ building: '', room: '', capacity: '' });
+    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+
+    const handleSort = (key) => {
+        setSortConfig((prev) => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
+    };
 
     useEffect(() => {
         const fetchRooms = async () => {
@@ -30,6 +35,19 @@ export default function Lectureroom() {
     const filteredData = roomList.filter(
         (item) =>
           item.building?.toLowerCase().includes(searchTerm.toLowerCase()) || item.room?.includes(searchTerm));
+
+    const compareValues = (a, b) => {
+        if (typeof a === 'number' && typeof b === 'number') return a - b;
+        if (typeof a === 'boolean') return a === b ? 0 : a ? -1 : 1;
+        return String(a).localeCompare(String(b), 'ko', { numeric: true });
+    };
+
+    const sortedData = sortConfig.key
+        ? [...filteredData].sort((a, b) => {
+            const result = compareValues(a[sortConfig.key] ?? '', b[sortConfig.key] ?? '');
+            return sortConfig.direction === 'asc' ? result : -result;
+        })
+        : filteredData;
 
     const handleDownloadTemplate = () => {
         const templateData = [
@@ -327,15 +345,23 @@ export default function Lectureroom() {
             <thead>
               <tr>
                 <th style={{ width: '60px' }}>#</th>
-                <th>건물명</th>
-                <th>강의실</th>
-                <th>수용인원</th>
-                <th>사용 여부</th>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('building')}>
+                    건물명 {sortConfig.key === 'building' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                </th>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('room')}>
+                    강의실 {sortConfig.key === 'room' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                </th>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('capacity')}>
+                    수용인원 {sortConfig.key === 'capacity' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                </th>
+                <th style={{ cursor: 'pointer' }} onClick={() => handleSort('is_available')}>
+                    사용 여부 {sortConfig.key === 'is_available' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                </th>
               </tr>
             </thead>
             <tbody>
               {filteredData.length > 0 ? (
-                filteredData.map((row, index) => (
+                sortedData.map((row, index) => (
                     <tr key={row.id || index}>
                       <td className="col_id">{String(index + 1).padStart(2, '0')}</td>
                       <td>{row.building || '-'}</td>
