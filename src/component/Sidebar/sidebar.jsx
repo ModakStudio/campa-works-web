@@ -17,6 +17,7 @@ const menuItems = {
     { name: '과목 배정 관리', path: '/assignments', icon: assignmentIcon },
     { name: '시설 관리', path: '/facility', icon: facilityIcon },
     { name: '과목 관리', path: '/mastercourse', icon: courseIcon },
+    { name: '커리큘럼 관리', path: '/curriculum', icon: majorIcon },
   //{ name: '전공 관리', path: '/majors', icon: majorIcon },
     { name: '강의실 관리', path: '/lectureroom', icon: classroomIcon },
     { name: '시간표 관리', path: '/schedules', icon: scheduleIcon },

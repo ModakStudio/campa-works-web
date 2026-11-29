@@ -7,6 +7,7 @@ import Layout from './component/Layout/Layout';
 import DashboardDetail from './pages/admin/DashboardDetail/DashboardDetail';
 import MasterCourse from './pages/admin/Master_Course/Master_Course';
 import Lectureroom from './pages/admin/Lectureroom/Lectureroom';
+import Curriculum from './pages/admin/Curriculum/Curriculum';
 import Facility from './pages/admin/Facility/Facility';
 import Professor from './pages/admin/Professor/Professor';
 import Setting from './pages/professor/Setting/Setting';
@@ -32,6 +33,7 @@ function App() {
             <Route path="/dashboard/:professorId" element={<DashboardDetail/>}/>
             <Route path="/mastercourse" element={<MasterCourse/>}/>
             <Route path="/lectureroom" element={<Lectureroom/>}/>
+            <Route path="/curriculum" element={<Curriculum/>}/>
             <Route path="/facility" element={<Facility/>}/>
             <Route path="/schedules" element={<TimetablePre />} />
             <Route path="/timetable/:building/:floor/:room" element={<Timetable />} />
