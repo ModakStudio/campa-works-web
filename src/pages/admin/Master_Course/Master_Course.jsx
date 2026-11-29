@@ -5,8 +5,15 @@ import axios from 'axios';
 import downloadIcon from '../../../assets/icons/down.png';
 import searchIcon from '../../../assets/icons/sear.png';
 
-const SEMESTER_YEAR = new Date().getFullYear() + 1;
+const THIS_YEAR = new Date().getFullYear();
+const YEAR_TABS = [THIS_YEAR - 2, THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1];
 const SEMESTER_TABS = [['FIRST', '1학기'], ['SECOND', '2학기']];
+const CATEGORY_LABEL = {
+    MAJOR_REQUIRED: '전공필수', MAJOR_ELECTIVE: '전공', GENERAL_ELECTIVE: '교양',
+    TEACHER_EDUCATION: '교직', FREE_ELECTIVE: '일반선택',
+};
+const CATEGORY_ORDER = Object.keys(CATEGORY_LABEL);
+const SEMESTER_LABEL = { FIRST: '1학기', SECOND: '2학기' };
 
 export default function Course() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -15,7 +22,11 @@ export default function Course() {
   const fileInputRef = useRef(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [activeSemester, setActiveSemester] = useState('FIRST');
+  const [selectedYear, setSelectedYear] = useState(THIS_YEAR + 1);
+  const [selectedCourseId, setSelectedCourseId] = useState(null);
   const [semesterMap, setSemesterMap] = useState({});
+  const [sectionCount, setSectionCount] = useState({});
+  const [majorMap, setMajorMap] = useState({});
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'}));
@@ -24,20 +35,42 @@ export default function Course() {
   useEffect(() => {
     const fetchCourses = async () => {
         try {
-                const [courseRes, ccRes] = await Promise.all([
+                const [courseRes, ccRes, sectionRes] = await Promise.all([
                     axios.get('/api/master-courses'),
                     axios.get('/api/course-curriculums'),
+                    axios.get('/api/courses'),
                 ]);
+                const offeredYear = (curriculum) => curriculum.semester.year + curriculum.grade - 1;
                 const map = {};
+                const majors = {};
                 ccRes.data.forEach((cc) => {
                     const id = cc.master_course_id?.id;
-                    const semester = cc.curriculum?.semester;
-                    if (id == null || semester?.year !== SEMESTER_YEAR) return;
+                    const curriculum = cc.curriculum;
+                    if (id == null || !curriculum?.semester) return;
+                    const key = `${offeredYear(curriculum)}-${curriculum.semester.semester_}`;
                     map[id] ||= [];
-                    if (!map[id].includes(semester.semester_)) map[id].push(semester.semester_);
+                    if (!map[id].includes(key)) map[id].push(key);
+                    const majorName = curriculum.major?.major_name;
+                    if (!majorName) return;
+                    majors[id] ||= {};
+                    majors[id][key] ||= [];
+                    if (!majors[id][key].some((m) => m.name === majorName)) {
+                        majors[id][key].push({ name: majorName, category: cc.course_category, grade: curriculum.grade });
+                    }
+                });
+                const counts = {};
+                sectionRes.data.forEach((section) => {
+                    const id = section.course_curriculum?.master_course_id?.id;
+                    const curriculum = section.course_curriculum?.curriculum;
+                    if (id == null || !curriculum?.semester) return;
+                    const key = `${offeredYear(curriculum)}-${curriculum.semester.semester_}`;
+                    counts[id] ||= {};
+                    counts[id][key] = (counts[id][key] || 0) + 1;
                 });
                 setCourseList(courseRes.data);
                 setSemesterMap(map);
+                setSectionCount(counts);
+                setMajorMap(majors);
             } catch (error) {
                 console.error('Error fetching courses:', error);
             } finally {
@@ -48,16 +81,53 @@ export default function Course() {
     }, []);
 
 
+    const tabKey = `${selectedYear}-${activeSemester}`;
+
     const filteredCourses = courseList.filter(
         (course) =>
-            semesterMap[course.id]?.includes(activeSemester) &&
+            semesterMap[course.id]?.includes(tabKey) &&
             (course.course_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||course.course_code?.toLowerCase().includes(searchTerm.toLowerCase())));
 
-    const sortedCourses = [...filteredCourses].sort((a, b) => {
-        if (!sortConfig.key) return 0;
+    const majorEntries = (course) => [...(majorMap[course.id]?.[tabKey] || [])].sort((x, y) => x.grade - y.grade || x.name.localeCompare(y.name, 'ko'));
+    const majorText = (course) => {
+        const names = majorEntries(course).map((m) => m.name);
+        return names.length > 1 ? `${names[0]} 외 ${names.length - 1}` : names[0] || '';
+    };
+    
+    const categoryText = (course) => [...new Set(majorEntries(course).map((m) => m.category))]
+        .sort((x, y) => CATEGORY_ORDER.indexOf(x) - CATEGORY_ORDER.indexOf(y))
+        .map((c) => CATEGORY_LABEL[c] || c)
+        .join(', ');
 
-        const aValue = a[sortConfig.key] ?? '';
-        const bValue = b[sortConfig.key] ?? '';
+    const categoryRank = (course) => {
+        const ranks = majorEntries(course).map((m) => CATEGORY_ORDER.indexOf(m.category));
+        return ranks.length ? Math.min(...ranks) : CATEGORY_ORDER.length;
+    };
+
+    const gradeText = (course) => [...new Set(majorEntries(course).map((m) => m.grade))].join(', ');
+    const minGrade = (course) => {
+        const grades = majorEntries(course).map((m) => m.grade);
+        return grades.length ? Math.min(...grades) : 99;
+    };
+
+    const selectedCourse = courseList.find((c) => c.id === selectedCourseId);
+
+    const sortedCourses = [...filteredCourses].sort((a, b) => {
+        if (!sortConfig.key) {
+            return minGrade(a) - minGrade(b) ||
+                (a.course_name || '').localeCompare(b.course_name || '', 'ko') ||
+                categoryRank(a) - categoryRank(b);
+        }
+
+        const sortValue = (course) => {
+            if (sortConfig.key === 'section') return sectionCount[course.id]?.[tabKey] || 0;
+            if (sortConfig.key === 'major') return majorEntries(course).map((m) => m.name).join(', ');
+            if (sortConfig.key === 'category') return categoryRank(course);
+            if (sortConfig.key === 'grade') return minGrade(course);
+            return course[sortConfig.key] ?? '';
+        };
+        const aValue = sortValue(a);
+        const bValue = sortValue(b);
 
         if (typeof aValue === 'boolean')
             return sortConfig.direction === 'asc' ? (aValue === bValue ? 0 : aValue ? -1 : 1) : (aValue === bValue ? 0 : aValue ? 1 : -1);
@@ -220,7 +290,21 @@ export default function Course() {
                     type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
             </div>
 
-            <div className="semester_tabs" role="tablist">
+            <div className="semester_tabs" role="tablist" aria-label="연도">
+                {YEAR_TABS.map((year) => (
+                    <button
+                        key={year}
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedYear === year}
+                        className={`semester_tab ${selectedYear === year ? 'active' : ''}`}
+                        onClick={() => setSelectedYear(year)}>
+                        {year}
+                    </button>
+                ))}
+            </div>
+
+            <div className="semester_tabs" role="tablist" aria-label="학기">
                 {SEMESTER_TABS.map(([key, label]) => (
                     <button
                         key={key}
@@ -239,53 +323,97 @@ export default function Course() {
                 <thead>
                     <tr>
                         <th style={{ width: "5%" }}>#</th>
-                        <th style={{ width: "17%", cursor: "pointer" }} onClick={() => handleSort('course_name')}>
+                        <th style={{ width: "14%", cursor: "pointer" }} onClick={() => handleSort('course_name')}>
                             과목명 {sortConfig.key === 'course_name' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                         <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('course_code')}>
                             과목코드 {sortConfig.key === 'course_code' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
-                        <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('major')}>
+                        <th style={{ width: "8%", cursor: "pointer" }} onClick={() => handleSort('grade')}>
+                            학년 {sortConfig.key === 'grade' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                        </th>
+                        <th style={{ width: "20%", cursor: "pointer" }} onClick={() => handleSort('major')}>
                             전공 {sortConfig.key === 'major' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                         <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('semester')}>
                             학기 {sortConfig.key === 'semester' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
-                        <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('credit')}>
+                        <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('section')}>
+                            분반 {sortConfig.key === 'section' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                        </th>
+                        <th style={{ width: "8%", cursor: "pointer" }} onClick={() => handleSort('credit')}>
                             학점 {sortConfig.key === 'credit' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
-                        <th style={{width: "5%", cursor: "pointer"}} onClick={() => handleSort('lecture')}>
-                            이론 {sortConfig.key === 'lecture' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
-                        </th>
-                        <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('practice')}>
-                            실습 {sortConfig.key === 'practice' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
-                        </th>
-                        <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('course_type')}>
+                        <th style={{ width: "10%", cursor: "pointer", whiteSpace: "nowrap" }} onClick={() => handleSort('course_type')}>
                             학부/대학원 {sortConfig.key === 'course_type' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
-                        <th style={{ width: "7%", cursor: "pointer" }} onClick={() => handleSort('is_core')}>
-                            코어 과목 {sortConfig.key === 'is_core' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
+                        <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('category')}>
+                            교과구분 {sortConfig.key === 'category' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                     </tr>
                 </thead>
                 <tbody>
                     {sortedCourses.map((course, index) => (
-                        <tr key={course.id || index}>
+                        <tr
+                            key={course.id || index}
+                            className={`clickable_row ${selectedCourseId === course.id ? 'selected' : ''}`}
+                            onClick={() => setSelectedCourseId(course.id)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedCourseId(course.id); } }}
+                            tabIndex={0}
+                        >
                             <td className="col_id">{String(index + 1).padStart(3, '0')}</td>
                             <td className="col_name">{course.course_name}</td>
                             <td className="bcourse_code">{course.course_code || '-'}</td>
-                            <td>{course.curriculum?.major?.name || '-'}</td>
-                            <td>{(semesterMap[course.id] || []).map((s) => (s === 'FIRST' ? '1학기' : '2학기')).join(', ') || '-'}</td>
-                            <td>{course.credit ?? 0}</td>
-                            <td>{course.lecture ?? 0}</td>
-                            <td>{course.practice ?? 0}</td>
+                            <td>{gradeText(course) || '-'}</td>
+                            <td className="major_cell">{majorText(course) || '-'}</td>
+                            <td className="semester_cell">{['FIRST', 'SECOND'].filter((s) => semesterMap[course.id]?.includes(`${selectedYear}-${s}`)).map((s) => SEMESTER_LABEL[s]).join('\n') || '-'}</td>
+                            <td className={sectionCount[course.id]?.[tabKey] ? '' : 'no_section'}>{sectionCount[course.id]?.[tabKey] || 0}</td>
+                            <td>{`${course.credit ?? 0}-${course.lecture ?? 0}-${course.practice ?? 0}`}</td>
                             <td>{course.course_type === 'GRADUATE' ? '대학원' : course.course_type === 'UNDERGRADUATE' ? '대학' : '-'}</td>
-                            <td style={{color: 'green'}}>{course.is_core ? '✔' : ' '}</td>
+                            <td className="major_cell">{categoryText(course) || '-'}</td>
                         </tr>
                     ))}
                 </tbody>
                 </table>
             </div>
+
+            {selectedCourse && <div className="panel_overlay" onClick={() => setSelectedCourseId(null)} />}
+            <aside className={`side_panel ${selectedCourse ? 'open' : ''}`} aria-hidden={!selectedCourse}>
+                {selectedCourse && (
+                    <>
+                        <div className="panel_header">
+                            <div>
+                                <h2>{selectedCourse.course_name}</h2>
+                                <p className="panel_subtitle">
+                                    {selectedCourse.course_code} · {selectedCourse.credit}-{selectedCourse.lecture}-{selectedCourse.practice}
+                                </p>
+                                <p className="panel_subtitle">
+                                    {selectedYear}년 {SEMESTER_LABEL[activeSemester]} · 분반 {sectionCount[selectedCourse.id]?.[tabKey] || 0}개
+                                </p>
+                            </div>
+                            <button type="button" className="panel_close" onClick={() => setSelectedCourseId(null)} aria-label="닫기">×</button>
+                        </div>
+                        <table className="detail_table">
+                            <thead>
+                                <tr>
+                                    <th>전공</th>
+                                    <th>학년</th>
+                                    <th>교과구분</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {majorEntries(selectedCourse).map((m) => (
+                                    <tr key={m.name}>
+                                        <td>{m.name}</td>
+                                        <td>{m.grade}</td>
+                                        <td className={m.category === 'MAJOR_REQUIRED' ? 'required_cell' : ''}>{CATEGORY_LABEL[m.category] || m.category}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </>
+                )}
+            </aside>
         </div>
     );
 }
