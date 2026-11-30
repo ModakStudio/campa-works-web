@@ -68,6 +68,7 @@
 .semester-table th {
     padding: 12px;
     border-bottom: 1px solid #d8d8d8;
+    border-right: 1px solid var(--border-color, #d8d8d8);
     background: #f4f4f4;
     color: #555;
     font-weight: 600;
@@ -76,7 +77,13 @@
 .semester-table td {
     padding: 12px;
     border-bottom: 1px solid #ededed;
+    border-right: 1px solid var(--border-color, #d8d8d8);
     color: #333;
+}
+
+.semester-table th:last-child,
+.semester-table td:last-child {
+    border-right: 0;
 }
 
 .semester-table tbody tr:last-child td {
