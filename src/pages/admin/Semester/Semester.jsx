@@ -56,15 +56,6 @@ export default function Semester() {
         setMessage('');
 
         try {
-            if (nextStatus === 'ACTIVE') {
-                const otherActiveSemesters = semesters.filter(
-                    (item) => item.id !== semester.id && item.semester_status === 'ACTIVE',
-                );
-                for (const item of otherActiveSemesters) {
-                    await axios.patch(`/api/semesters/${item.id}`, { semester_status: 'INACTIVE' });
-                }
-            }
-
             await axios.patch(`/api/semesters/${semester.id}`, { semester_status: nextStatus });
             await loadSemesters();
             setMessage(`${semester.year}년 ${SEMESTER_LABELS[semester.semester_] || semester.semester_} 상태를 ${STATUS_LABELS[nextStatus]}으로 변경했습니다.`);
@@ -84,7 +75,7 @@ export default function Semester() {
         <section className="semester-page">
             <header className="semester-page-header">
                 <h1 className="page_title">학기 관리</h1>
-                <p className="page_subtitle">학년도별 학기와 활성 상태를 관리합니다.</p>
+                <p className="page_subtitle">학년도별 학기 상태를 관리합니다. 여러 학기를 동시에 활성화할 수 있습니다.</p>
             </header>
 
             {error && <p className="semester-feedback semester-feedback-error" role="alert">{error}</p>}
