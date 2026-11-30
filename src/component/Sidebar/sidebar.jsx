@@ -10,13 +10,14 @@ import classroomIcon from '../../assets/icons/classroom.png';
 import scheduleIcon from '../../assets/icons/schedule.png';
 //import businessTripIcon from '../../assets/icons/business-trip.png';
 import professorIcon from '../../assets/icons/professor.png';
+import semesterIcon from '../../assets/icons/semester.png';
 
 const menuItems = {
   ADMIN: [
     { name: '대시보드', path: '/dashboard', icon: dashboardIcon },
     { name: '시설 관리', path: '/facility', icon: facilityIcon },
     { name: '강의실 관리', path: '/lectureroom', icon: classroomIcon },
-    { name: '학기 관리', path: '/semesters', icon: majorIcon },
+    { name: '학기 관리', path: '/semesters', icon: semesterIcon },
     { name: '과목 관리', path: '/mastercourse', icon: courseIcon },
     { name: '커리큘럼 관리', path: '/curriculum', icon: majorIcon },
     { name: '교수 현황', path: '/professor', icon: professorIcon },
