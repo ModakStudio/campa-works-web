@@ -33,6 +33,7 @@ export default function Semester() {
     const [semesters, setSemesters] = useState([]);
     const [loading, setLoading] = useState(true);
     const [savingId, setSavingId] = useState(null);
+    const [deletingId, setDeletingId] = useState(null);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
     const [addOpen, setAddOpen] = useState(false);
@@ -63,7 +64,7 @@ export default function Semester() {
     }, [loadSemesters]);
 
     const updateStatus = async (semester, nextStatus) => {
-        if (savingId !== null || semester.semester_status === nextStatus) return;
+        if (savingId !== null || deletingId !== null || semester.semester_status === nextStatus) return;
 
         setSavingId(semester.id);
         setError('');
@@ -82,6 +83,48 @@ export default function Semester() {
             setError(requestError.response?.data?.detail || requestError.response?.data?.message || '상태 변경에 실패했습니다. 다시 시도해주세요.');
         } finally {
             setSavingId(null);
+        }
+    };
+
+    const deleteSemester = async (semester) => {
+        if (savingId !== null || deletingId !== null) return;
+
+        setError('');
+        setMessage('');
+        setDeletingId(semester.id);
+
+        try {
+            const { data: preferences } = await axios.get('/api/course-preferences');
+            const hasPreferences = preferences.some((preference) => {
+                const curriculum = preference.course?.course_curriculum?.curriculum;
+                if (!curriculum?.semester) return false;
+
+                return (
+                    curriculum.semester.year + curriculum.grade - 1 === semester.year &&
+                    curriculum.semester.semester_ === semester.semester_
+                );
+            });
+            const hasRisk = semester.semester_status === 'ACTIVE' || hasPreferences;
+            const label = `${semester.year}년 ${SEMESTER_LABELS[semester.semester_] || semester.semester_}`;
+
+            if (!window.confirm(`${label} 학기를 삭제하시겠습니까?`)) return;
+
+            if (hasRisk) {
+                const reasons = [
+                    semester.semester_status === 'ACTIVE' && '현재 활성 상태',
+                    hasPreferences && '교수 선호도 조사 응답이 등록된 상태',
+                ].filter(Boolean).join('이며 ');
+
+                if (!window.confirm(`${label} 학기는 ${reasons}입니다. 관련 데이터에 영향을 줄 수 있습니다. 정말 삭제하시겠습니까?`)) return;
+            }
+
+            await axios.delete(`/api/semesters/${semester.id}`);
+            await loadSemesters();
+            setMessage(`${label} 학기를 삭제했습니다.`);
+        } catch (requestError) {
+            setError(requestError.response?.data?.detail || requestError.response?.data?.message || '학기 삭제에 실패했습니다.');
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -162,13 +205,14 @@ export default function Semester() {
                             <th scope="col">년도</th>
                             <th scope="col">학기</th>
                             <th scope="col">상태</th>
+                            <th scope="col">관리</th>
                         </tr>
                     </thead>
                     <tbody>
                         {loading ? (
-                            <tr><td colSpan="3" className="semester-table-empty">학기 정보를 불러오는 중입니다.</td></tr>
+                            <tr><td colSpan="4" className="semester-table-empty">학기 정보를 불러오는 중입니다.</td></tr>
                         ) : semesters.length === 0 ? (
-                            <tr><td colSpan="3" className="semester-table-empty">등록된 학기가 없습니다.</td></tr>
+                            <tr><td colSpan="4" className="semester-table-empty">등록된 학기가 없습니다.</td></tr>
                         ) : semesters.map((semester) => (
                             <tr key={semester.id}>
                                 <td>{semester.year}년</td>
@@ -178,12 +222,22 @@ export default function Semester() {
                                         className={`semester-status-select ${semester.semester_status === 'ACTIVE' ? 'is-active' : ''}`}
                                         aria-label={`${semester.year}년 ${SEMESTER_LABELS[semester.semester_]} 상태`}
                                         value={semester.semester_status}
-                                        disabled={savingId !== null}
+                                        disabled={savingId !== null || deletingId !== null}
                                         onChange={(event) => updateStatus(semester, event.target.value)}
                                     >
                                         <option value="ACTIVE">활성</option>
                                         <option value="INACTIVE">비활성</option>
                                     </select>
+                                </td>
+                                <td>
+                                    <button
+                                        className="semester-delete-button"
+                                        type="button"
+                                        disabled={savingId !== null || deletingId !== null}
+                                        onClick={() => deleteSemester(semester)}
+                                    >
+                                        {deletingId === semester.id ? '삭제 중…' : '삭제'}
+                                    </button>
                                 </td>
                             </tr>
                         ))}

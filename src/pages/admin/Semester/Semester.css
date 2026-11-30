@@ -104,6 +104,27 @@
     opacity: 0.6;
 }
 
+.semester-delete-button {
+    padding: 6px 10px;
+    border: 1px solid #d7a2a0;
+    border-radius: 4px;
+    background: #fff;
+    color: #a12822;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.semester-delete-button:hover:not(:disabled) {
+    border-color: #a12822;
+    background: #fff6f5;
+}
+
+.semester-delete-button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
 .semester-table-empty {
     height: 100px;
     color: #777 !important;
