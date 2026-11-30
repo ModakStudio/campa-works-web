@@ -1,0 +1,95 @@
+.semester-page {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 32px 40px;
+}
+
+.semester-page-header {
+    margin-bottom: 24px;
+}
+
+.semester-page-header .page_title {
+    margin: 0 0 3px;
+    color: #111;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.semester-page-header .page_subtitle {
+    margin: 0;
+    color: #767676;
+    font-size: 14px;
+}
+
+.semester-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d8d8d8;
+    background: #fff;
+}
+
+.semester-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: center;
+    font-size: 14px;
+}
+
+.semester-table th {
+    padding: 12px;
+    border-bottom: 1px solid #d8d8d8;
+    background: #f4f4f4;
+    color: #555;
+    font-weight: 600;
+}
+
+.semester-table td {
+    padding: 12px;
+    border-bottom: 1px solid #ededed;
+    color: #333;
+}
+
+.semester-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.semester-status-select {
+    min-width: 104px;
+    padding: 6px 28px 6px 10px;
+    border: 1px solid #c9c9c9;
+    border-radius: 4px;
+    background-color: #fff;
+    color: #555;
+    font: inherit;
+    cursor: pointer;
+}
+
+.semester-status-select.is-active {
+    border-color: #4c8b68;
+    color: #28613f;
+}
+
+.semester-status-select:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.semester-table-empty {
+    height: 100px;
+    color: #777 !important;
+}
+
+.semester-feedback {
+    margin: 0 0 12px;
+    color: #28613f;
+    font-size: 13px;
+}
+
+.semester-feedback-error {
+    color: #b3261e;
+}
+
+@media (max-width: 600px) {
+    .semester-page {
+        padding: 24px 16px;
+    }
+}
