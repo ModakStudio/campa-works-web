@@ -36,6 +36,7 @@ export default function Semester() {
     const [deletingId, setDeletingId] = useState(null);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [statusSort, setStatusSort] = useState(null);
     const [addOpen, setAddOpen] = useState(false);
     const [addBusy, setAddBusy] = useState(false);
     const [addError, setAddError] = useState('');
@@ -176,6 +177,17 @@ export default function Semester() {
         }
     };
 
+    const sortedSemesters = sortSemesters(semesters);
+    if (statusSort) {
+        const activeRank = statusSort === 'ACTIVE_FIRST' ? 0 : 1;
+        const inactiveRank = 1 - activeRank;
+        sortedSemesters.sort((a, b) => {
+            const aRank = a.semester_status === 'ACTIVE' ? activeRank : inactiveRank;
+            const bRank = b.semester_status === 'ACTIVE' ? activeRank : inactiveRank;
+            return aRank - bRank;
+        });
+    }
+
     return (
         <section className="semester-page">
             <header className="semester-page-header">
@@ -204,7 +216,19 @@ export default function Semester() {
                         <tr>
                             <th scope="col">년도</th>
                             <th scope="col">학기</th>
-                            <th scope="col">상태</th>
+                            <th
+                                scope="col"
+                                aria-sort={statusSort === 'ACTIVE_FIRST' ? 'ascending' : statusSort === 'INACTIVE_FIRST' ? 'descending' : 'none'}
+                            >
+                                <button
+                                    className="semester-sort-button"
+                                    type="button"
+                                    onClick={() => setStatusSort((current) => current === 'ACTIVE_FIRST' ? 'INACTIVE_FIRST' : 'ACTIVE_FIRST')}
+                                    aria-label={`상태 정렬: ${statusSort === 'ACTIVE_FIRST' ? '활성 우선' : statusSort === 'INACTIVE_FIRST' ? '비활성 우선' : '미정렬'}. 클릭하여 순서 변경`}
+                                >
+                                    상태 <span aria-hidden="true">{statusSort === 'ACTIVE_FIRST' ? '▲' : statusSort === 'INACTIVE_FIRST' ? '▼' : '↕'}</span>
+                                </button>
+                            </th>
                             <th scope="col">관리</th>
                         </tr>
                     </thead>
@@ -213,7 +237,7 @@ export default function Semester() {
                             <tr><td colSpan="4" className="semester-table-empty">학기 정보를 불러오는 중입니다.</td></tr>
                         ) : semesters.length === 0 ? (
                             <tr><td colSpan="4" className="semester-table-empty">등록된 학기가 없습니다.</td></tr>
-                        ) : semesters.map((semester) => (
+                        ) : sortedSemesters.map((semester) => (
                             <tr key={semester.id}>
                                 <td>{semester.year}년</td>
                                 <td>{SEMESTER_LABELS[semester.semester_] || semester.semester_}</td>

@@ -74,6 +74,23 @@
     font-weight: 600;
 }
 
+.semester-sort-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.semester-sort-button:hover {
+    color: #222;
+}
+
 .semester-table td {
     padding: 12px;
     border-bottom: 1px solid #ededed;
