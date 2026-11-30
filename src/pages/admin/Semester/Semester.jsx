@@ -14,11 +14,18 @@ const STATUS_LABELS = {
     INACTIVE: '비활성',
 };
 
+const SEMESTER_ORDER = {
+    FIRST: 1,
+    SUMMER: 2,
+    SECOND: 3,
+    WINTER: 4,
+};
+
 const sortSemesters = (semesters) => [...semesters].sort((a, b) => {
     const byYear = b.year - a.year;
     if (byYear !== 0) return byYear;
-    const aOrder = a.semester_ === 'FIRST' ? 1 : 2;
-    const bOrder = b.semester_ === 'FIRST' ? 1 : 2;
+    const aOrder = SEMESTER_ORDER[a.semester_] || Number.MAX_SAFE_INTEGER;
+    const bOrder = SEMESTER_ORDER[b.semester_] || Number.MAX_SAFE_INTEGER;
     return aOrder - bOrder;
 });
 
