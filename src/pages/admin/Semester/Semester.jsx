@@ -35,6 +35,13 @@ export default function Semester() {
     const [savingId, setSavingId] = useState(null);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [addOpen, setAddOpen] = useState(false);
+    const [addBusy, setAddBusy] = useState(false);
+    const [addError, setAddError] = useState('');
+    const [newSemester, setNewSemester] = useState({
+        year: String(new Date().getFullYear()),
+        semester_: 'FIRST',
+    });
 
     const loadSemesters = useCallback(async () => {
         const { data } = await axios.get('/api/semesters');
@@ -78,11 +85,71 @@ export default function Semester() {
         }
     };
 
+    const addSemester = async (event) => {
+        event.preventDefault();
+        if (addBusy) return;
+
+        const year = Number(newSemester.year);
+        if (!Number.isInteger(year) || year < 1) {
+            setAddError('올바른 년도를 입력해주세요.');
+            return;
+        }
+
+        setAddBusy(true);
+        setAddError('');
+
+        try {
+            const { data: existing } = await axios.get('/api/semesters', {
+                params: { year, semester_: newSemester.semester_ },
+            });
+            const matches = Array.isArray(existing)
+                ? existing
+                : existing ? [existing] : [];
+
+            if (matches.some((item) =>
+                Number(item.year) === year && item.semester_ === newSemester.semester_,
+            )) {
+                setAddError('동일한 년도와 학기의 정보가 이미 등록되어 있습니다.');
+                return;
+            }
+
+            await axios.post('/api/semesters', {
+                year,
+                semester_: newSemester.semester_,
+                semester_status: 'INACTIVE',
+            });
+            await loadSemesters();
+            setAddOpen(false);
+            setMessage(`${year}년 ${SEMESTER_LABELS[newSemester.semester_]}를 추가했습니다.`);
+            setNewSemester((previous) => ({ ...previous, semester_: 'FIRST' }));
+        } catch (requestError) {
+            if (requestError.response?.status === 409) {
+                setAddError('동일한 년도와 학기가 이미 등록되어 있습니다.');
+            } else {
+                setAddError(requestError.response?.data?.detail || requestError.response?.data?.message || '학기를 추가하지 못했습니다.');
+            }
+        } finally {
+            setAddBusy(false);
+        }
+    };
+
     return (
         <section className="semester-page">
             <header className="semester-page-header">
-                <h1 className="page_title">학기 관리</h1>
-                <p className="page_subtitle">학년도별 학기 상태를 관리합니다. 여러 학기를 동시에 활성화할 수 있습니다.</p>
+                <div>
+                    <h1 className="page_title">학기 관리</h1>
+                    <p className="page_subtitle">학년도별 학기 상태를 관리합니다. 여러 학기를 동시에 활성화할 수 있습니다.</p>
+                </div>
+                <button
+                    className="semester-add-button"
+                    type="button"
+                    onClick={() => {
+                        setAddError('');
+                        setAddOpen(true);
+                    }}
+                >
+                    + 학기 추가
+                </button>
             </header>
 
             {error && <p className="semester-feedback semester-feedback-error" role="alert">{error}</p>}
@@ -123,6 +190,56 @@ export default function Semester() {
                     </tbody>
                 </table>
             </div>
+
+            {addOpen && (
+                <div className="semester-dialog-backdrop" onMouseDown={(event) => {
+                    if (event.target === event.currentTarget && !addBusy) setAddOpen(false);
+                }}>
+                    <section
+                        className="semester-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="semester-dialog-title"
+                    >
+                        <h2 id="semester-dialog-title">학기 추가</h2>
+                        <form onSubmit={addSemester}>
+                            <label className="semester-form-field">
+                                년도
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    required
+                                    value={newSemester.year}
+                                    disabled={addBusy}
+                                    onChange={(event) => setNewSemester((previous) => ({ ...previous, year: event.target.value }))}
+                                />
+                            </label>
+                            <label className="semester-form-field">
+                                학기
+                                <select
+                                    value={newSemester.semester_}
+                                    disabled={addBusy}
+                                    onChange={(event) => setNewSemester((previous) => ({ ...previous, semester_: event.target.value }))}
+                                >
+                                    {Object.entries(SEMESTER_LABELS).map(([key, label]) => (
+                                        <option key={key} value={key}>{label}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            {addError && <p className="semester-feedback semester-feedback-error" role="alert">{addError}</p>}
+                            <div className="semester-dialog-actions">
+                                <button type="button" className="semester-cancel-button" disabled={addBusy} onClick={() => setAddOpen(false)}>
+                                    취소
+                                </button>
+                                <button type="submit" className="semester-add-button" disabled={addBusy}>
+                                    {addBusy ? '추가 중…' : '추가'}
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+            )}
         </section>
     );
 }
