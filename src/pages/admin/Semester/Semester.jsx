@@ -15,10 +15,10 @@ const STATUS_LABELS = {
 };
 
 const SEMESTER_ORDER = {
-    FIRST: 1,
-    SUMMER: 2,
-    SECOND: 3,
-    WINTER: 4,
+    FIRST: 4,
+    SUMMER: 3,
+    SECOND: 2,
+    WINTER: 1,
 };
 
 const sortSemesters = (semesters) => [...semesters].sort((a, b) => {
