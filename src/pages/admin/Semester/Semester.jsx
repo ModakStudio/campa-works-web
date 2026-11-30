@@ -181,7 +181,7 @@ export default function Semester() {
             <header className="semester-page-header">
                 <div>
                     <h1 className="page_title">학기 관리</h1>
-                    <p className="page_subtitle">학년도별 학기 상태를 관리합니다. 여러 학기를 동시에 활성화할 수 있습니다.</p>
+                    <p className="page_subtitle">학년도별 학기 상태를 관리하는 페이지입니다.</p>
                 </div>
                 <button
                     className="semester-add-button"
