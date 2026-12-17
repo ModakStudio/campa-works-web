@@ -205,6 +205,10 @@
   background: #e6e6e6;
 }
 
+.course-pref-ranked-list li[data-level="GRADUATE"] {
+  background: #b9d3f0;
+}
+
 .course-pref-table tr.is-ranked,
 .course-pref-table tr.is-ranked .course-pref-code {
   color: #777;

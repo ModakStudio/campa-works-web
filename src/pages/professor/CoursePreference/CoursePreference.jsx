@@ -685,7 +685,7 @@ export default function CoursePreference() {
           {!ranked.length && <p>왼쪽 목록에서 과목을 선택해주세요.</p>}
           <ol className="course-pref-list course-pref-ranked-list">
             {ranked.map((course, index) => (
-              <li key={course.id}>
+              <li key={course.id} data-level={course.course_type}>
                 <span className="course-pref-number">{index + 1}</span>
                 <div className="course-pref-ranked-course">
                   <strong>{course.course_name}</strong>
