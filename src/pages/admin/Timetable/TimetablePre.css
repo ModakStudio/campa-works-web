@@ -299,6 +299,7 @@
 }
 
 .model_grid {
+    position: relative;
     display: grid;
     grid-template-columns: 44px repeat(6, 1fr);
     user-select: none;
@@ -366,6 +367,36 @@
 
 .model_cell:hover {
     background: #eee;
+}
+
+.model_day_layer {
+    position: absolute;
+    inset: 0 1px 0 0;
+    pointer-events: none;
+}
+
+.model_block {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, .35);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.model_block:not(.registered) {
+    border: 2px dashed #222;
+}
+
+.model_swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border: 1px solid rgba(0, 0, 0, .35);
 }
 
 .model_colors {

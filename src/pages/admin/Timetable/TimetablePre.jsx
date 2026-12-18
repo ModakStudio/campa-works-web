@@ -15,7 +15,41 @@ const MODEL_COLORS = [
     { label: '파랑', value: '#BAE1FF' },
     { label: '보라', value: '#D7BAFF' },
 ];
-const ERASE = -1;
+const GRID_START = 9 * 60;
+const toMin = (time) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+
+const layoutBlocks = (blocks) => {
+    const sorted = [...blocks].sort((a, b) => a.start - b.start || b.end - a.end);
+    let cluster = [];
+    let clusterEnd = -1;
+    let laneEnds = [];
+    const close = () => cluster.forEach((block) => { block.lanes = laneEnds.length; });
+    sorted.forEach((block) => {
+        if (block.start >= clusterEnd) {
+            close();
+            cluster = [];
+            laneEnds = [];
+        }
+        const lane = laneEnds.findIndex((end) => end <= block.start);
+        block.lane = lane === -1 ? laneEnds.length : lane;
+        laneEnds[block.lane] = block.end;
+        cluster.push(block);
+        clusterEnd = Math.max(clusterEnd, block.end);
+    });
+    close();
+    return sorted;
+};
+
+const modelColor = (id) => `hsl(${(id * 137.5) % 360}, 60%, 82%)`;
+
+const mergeRuns = (ranges) => ranges
+    .sort((a, b) => a.start - b.start)
+    .reduce((runs, range) => {
+        const last = runs.at(-1);
+        if (last && last.end === range.start) last.end = range.end;
+        else runs.push({ ...range });
+        return runs;
+    }, []);
 
 export default function TimetablePre() {
     const navigate = useNavigate();
@@ -104,25 +138,36 @@ export default function TimetablePre() {
 
     const currentSemester = activeSemesters.find((semester) => semester.id === selectedSemesterId) || latestActiveSemester(activeSemesters);
 
-    const paintCell = (key, color) => {
+    const paintCell = (key, { color, add }) => {
         setCellColors((prev) => {
-            if ((prev[key] ?? ERASE) === color) return prev;
-            const next = { ...prev };
-            if (color === ERASE) delete next[key];
-            else next[key] = color;
+            const current = prev[key] ?? [];
+            if (current.includes(color) === add) return prev;
+            const next = { ...prev, [key]: add ? [...current, color] : current.filter((c) => c !== color) };
+            if (next[key].length === 0) delete next[key];
             return next;
         });
     };
 
     const startPaint = (key) => {
-        const color = cellColors[key] === activeColor ? ERASE : activeColor;
-        paintCell(key, color);
-        return color;
+        const mode = { color: activeColor, add: !(cellColors[key] ?? []).includes(activeColor) };
+        paintCell(key, mode);
+        return mode;
     };
 
     const usedColors = MODEL_COLORS
-        .map((color, index) => ({ ...color, index, count: Object.values(cellColors).filter((c) => c === index).length }))
+        .map((color, index) => ({ ...color, index, count: Object.values(cellColors).filter((colors) => colors.includes(index)).length }))
         .filter((color) => color.count > 0);
+
+    const dayBlocks = (dayKey) => layoutBlocks([
+        ...models.flatMap((model) => mergeRuns(model.slots
+            .filter((slot) => slot.day_of_week === dayKey)
+            .map((slot) => ({ start: toMin(slot.start_time), end: toMin(slot.end_time) })))
+            .map((run) => ({ ...run, id: `m${model.id}-${run.start}`, label: `#${model.id}`, color: modelColor(model.id), registered: true }))),
+        ...usedColors.flatMap((color) => mergeRuns(CELL_TIMES
+            .filter((time) => (cellColors[`${dayKey}-${time}`] ?? []).includes(color.index))
+            .map((time) => ({ start: toMin(time), end: toMin(time) + CELL_MIN })))
+            .map((run) => ({ ...run, id: `c${color.index}-${run.start}`, color: color.value }))),
+    ]);
 
     const handleSaveModel = async (e) => {
         e.preventDefault();
@@ -132,7 +177,7 @@ export default function TimetablePre() {
         for (const color of usedColors) {
             const keys = days.flatMap((day) => CELL_TIMES
                 .map((time) => `${day.key}-${time}`)
-                .filter((key) => cellColors[key] === color.index));
+                .filter((key) => cellColors[key]?.includes(color.index)));
             try {
                 await axios.post('/api/basic-timetables', {
                     slots: keys.reduce((slots, key) => {
@@ -147,7 +192,10 @@ export default function TimetablePre() {
                 });
                 setCellColors((prev) => {
                     const next = { ...prev };
-                    keys.forEach((key) => delete next[key]);
+                    keys.forEach((key) => {
+                        next[key] = next[key].filter((c) => c !== color.index);
+                        if (next[key].length === 0) delete next[key];
+                    });
                     return next;
                 });
             } catch (error) {
@@ -415,16 +463,15 @@ export default function TimetablePre() {
                                 </div>
                                 {days.map((day) => {
                                     const key = `${day.key}-${time}`;
-                                    const color = MODEL_COLORS[cellColors[key]];
+                                    const colorLabels = (cellColors[key] ?? []).map((c) => MODEL_COLORS[c].label);
                                     return (
                                         <button
                                             key={key}
                                             type="button"
                                             role="gridcell"
-                                            aria-selected={Boolean(color)}
-                                            aria-label={`${day.label} ${time}${color ? ` ${color.label}` : ''}`}
+                                            aria-selected={colorLabels.length > 0}
+                                            aria-label={`${day.label} ${time}${colorLabels.length ? ` ${colorLabels.join(' ')}` : ''}`}
                                             className={`model_cell${time.endsWith(':30') ? ' hour_end' : ''}`}
-                                            style={color && { backgroundColor: color.value }}
                                             onPointerDown={(e) => {
                                                 e.preventDefault();
                                                 e.currentTarget.releasePointerCapture(e.pointerId);
@@ -438,6 +485,28 @@ export default function TimetablePre() {
                                             }} />
                                     );
                                 })}
+                            </div>
+                        ))}
+                        {days.map((day, dayIndex) => (
+                            <div
+                                key={day.key}
+                                className="model_day_layer"
+                                aria-hidden="true"
+                                style={{ gridColumn: `${dayIndex + 2} / span 1`, gridRow: `2 / span ${CELL_TIMES.length}` }}>
+                                {dayBlocks(day.key).map((block) => (
+                                    <div
+                                        key={block.id}
+                                        className={`model_block${block.registered ? ' registered' : ''}`}
+                                        style={{
+                                            top: `${((block.start - GRID_START) / (CELL_TIMES.length * CELL_MIN)) * 100}%`,
+                                            height: `${((block.end - block.start) / (CELL_TIMES.length * CELL_MIN)) * 100}%`,
+                                            left: `${(block.lane / block.lanes) * 100}%`,
+                                            width: `${100 / block.lanes}%`,
+                                            backgroundColor: block.color,
+                                        }}>
+                                        {block.label}
+                                    </div>
+                                ))}
                             </div>
                         ))}
                     </div>
@@ -462,7 +531,7 @@ export default function TimetablePre() {
                         {models.map((model) => (
                             <li key={model.id}>
                                 <div>
-                                    <span className="model_name">#{model.id} · {model.total_min}분</span>
+                                    <span className="model_name"><i className="model_swatch" style={{ backgroundColor: modelColor(model.id) }} />#{model.id} · {model.total_min}분</span>
                                     <span className="model_slots">
                                         {slotRanges(model.slots)}
                                     </span>
