@@ -15,6 +15,22 @@ const MODEL_COLORS = [
     { label: '파랑', value: '#BAE1FF' },
     { label: '보라', value: '#D7BAFF' },
 ];
+
+const EXTRA_COLORS = [
+    { label: '분홍', value: '#F48FB1' },
+    { label: '청록', value: '#4DB6AC' },
+    { label: '연두', value: '#D4E157' },
+    { label: '갈색', value: '#BCAAA4' },
+    { label: '남색', value: '#7986CB' },
+    { label: '회색', value: '#B0BEC5' },
+    { label: '진빨강', value: '#E57373' },
+    { label: '진주황', value: '#FF8A65' },
+    { label: '진노랑', value: '#FFD54F' },
+    { label: '진초록', value: '#81C784' },
+    { label: '진파랑', value: '#64B5F6' },
+    { label: '진보라', value: '#BA68C8' },
+];
+
 const GRID_START = 9 * 60;
 const toMin = (time) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 
@@ -83,6 +99,7 @@ export default function TimetablePre() {
     const [panelOpen, setPanelOpen] = useState(false);
     const [cellColors, setCellColors] = useState({});
     const [activeColor, setActiveColor] = useState(0);
+    const [colors, setColors] = useState(MODEL_COLORS);
     const [saving, setSaving] = useState(false);
     const dragPaint = useRef(null);
 
@@ -154,7 +171,13 @@ export default function TimetablePre() {
         return mode;
     };
 
-    const usedColors = MODEL_COLORS
+    const addColor = () => {
+        setColors((prev) => [...prev, EXTRA_COLORS[prev.length - MODEL_COLORS.length]
+            ?? { label: `색 ${prev.length + 1}`, value: `hsl(${(prev.length * 137.5 + 20) % 360}, 55%, 60%)` }]);
+        setActiveColor(colors.length);
+    };
+
+    const usedColors = colors
         .map((color, index) => ({ ...color, index, count: Object.values(cellColors).filter((colors) => colors.includes(index)).length }))
         .filter((color) => color.count > 0);
 
@@ -437,7 +460,7 @@ export default function TimetablePre() {
                 <h3>새 모형</h3>
                 <form onSubmit={handleSaveModel}>
                     <div className="model_colors" role="radiogroup" aria-label="모형 색">
-                        {MODEL_COLORS.map((color, index) => (
+                        {colors.map((color, index) => (
                             <button
                                 key={color.value}
                                 type="button"
@@ -449,6 +472,7 @@ export default function TimetablePre() {
                                 style={{ backgroundColor: color.value }}
                                 onClick={() => setActiveColor(index)} />
                         ))}
+                        <button type="button" className="model_color add" aria-label="색 추가" title="색 추가" onClick={addColor}>+</button>
                     </div>
                     <div className="model_grid" role="grid" aria-label="기본 시간 모형 격자">
                         <div className="model_grid_corner" />
@@ -463,7 +487,7 @@ export default function TimetablePre() {
                                 </div>
                                 {days.map((day) => {
                                     const key = `${day.key}-${time}`;
-                                    const colorLabels = (cellColors[key] ?? []).map((c) => MODEL_COLORS[c].label);
+                                    const colorLabels = (cellColors[key] ?? []).map((c) => colors[c].label);
                                     return (
                                         <button
                                             key={key}

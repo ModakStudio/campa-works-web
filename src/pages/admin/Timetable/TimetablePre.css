@@ -401,6 +401,7 @@
 
 .model_colors {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
 }
@@ -412,6 +413,14 @@
     border: 1px solid #ccc;
     border-radius: 50%;
     cursor: pointer;
+}
+
+.model_color.add {
+    background: #fff;
+    border-style: dashed;
+    font-size: 16px;
+    line-height: 1;
+    color: #555;
 }
 
 .model_color.active {
