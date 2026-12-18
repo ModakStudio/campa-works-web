@@ -1,10 +1,21 @@
 import './TimetablePre.css';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {useNavigate} from 'react-router-dom';
 import axios from 'axios';
 import { latestActiveSemester, SEMESTER_LABELS, sortSemestersNewestFirst } from '../../../utils/semester';
-const emptySlot = () => ({ day_of_week: 'MON', start_time: '09:00', end_time: '10:15' });
 const hhmm = (time) => (time || '').slice(0, 5);
+const CELL_MIN = 30;
+const toHHMM = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const CELL_TIMES = Array.from({ length: (13 * 60) / CELL_MIN }, (_, i) => toHHMM(9 * 60 + i * CELL_MIN));
+const MODEL_COLORS = [
+    { label: '빨강', value: '#FFB3BA' },
+    { label: '주황', value: '#FFDFBA' },
+    { label: '노랑', value: '#FFFFBA' },
+    { label: '초록', value: '#BAFFC9' },
+    { label: '파랑', value: '#BAE1FF' },
+    { label: '보라', value: '#D7BAFF' },
+];
+const ERASE = -1;
 
 export default function TimetablePre() {
     const navigate = useNavigate();
@@ -36,8 +47,10 @@ export default function TimetablePre() {
     const [selectedSemesterId, setSelectedSemesterId] = useState(null);
     const [models, setModels] = useState([]);
     const [panelOpen, setPanelOpen] = useState(false);
-    const [slots, setSlots] = useState([emptySlot()]);
+    const [cellColors, setCellColors] = useState({});
+    const [activeColor, setActiveColor] = useState(0);
     const [saving, setSaving] = useState(false);
+    const dragPaint = useRef(null);
 
     const fetchModels = async () => {
         try {
@@ -69,36 +82,81 @@ export default function TimetablePre() {
         loadAll();
     }, []);
 
+    useEffect(() => {
+        const stopDrag = () => { dragPaint.current = null; };
+        window.addEventListener('pointerup', stopDrag);
+        return () => window.removeEventListener('pointerup', stopDrag);
+    }, []);
+
     const dayLabel = (key) => days.find((d) => d.key === key)?.label || key;
 
-    const updateSlot = (index, field, value) => {
-        setSlots((prev) => prev.map((slot, i) => (i === index ? { ...slot, [field]: value } : slot)));
+    const slotRanges = (slots) => {
+        const order = (key) => days.findIndex((d) => d.key === key);
+        const sorted = [...slots].sort((a, b) => order(a.day_of_week) - order(b.day_of_week) || a.start_time.localeCompare(b.start_time));
+        const ranges = [];
+        sorted.forEach((slot) => {
+            const last = ranges.at(-1);
+            if (last && last.day === slot.day_of_week && last.end === hhmm(slot.start_time)) last.end = hhmm(slot.end_time);
+            else ranges.push({ day: slot.day_of_week, start: hhmm(slot.start_time), end: hhmm(slot.end_time) });
+        });
+        return ranges.map((r) => `${dayLabel(r.day)} ${r.start}~${r.end}`).join(' / ');
     };
 
     const currentSemester = activeSemesters.find((semester) => semester.id === selectedSemesterId) || latestActiveSemester(activeSemesters);
 
+    const paintCell = (key, color) => {
+        setCellColors((prev) => {
+            if ((prev[key] ?? ERASE) === color) return prev;
+            const next = { ...prev };
+            if (color === ERASE) delete next[key];
+            else next[key] = color;
+            return next;
+        });
+    };
+
+    const startPaint = (key) => {
+        const color = cellColors[key] === activeColor ? ERASE : activeColor;
+        paintCell(key, color);
+        return color;
+    };
+
+    const usedColors = MODEL_COLORS
+        .map((color, index) => ({ ...color, index, count: Object.values(cellColors).filter((c) => c === index).length }))
+        .filter((color) => color.count > 0);
+
     const handleSaveModel = async (e) => {
         e.preventDefault();
-        if (slots.length === 0) return alert('수업 칸을 하나 이상 추가해주세요.');
-        if (slots.some((slot) => !slot.start_time || !slot.end_time || slot.start_time >= slot.end_time)) {
-            return alert('각 칸의 종료 시각은 시작 시각보다 늦어야 합니다.');
-        }
+        if (usedColors.length === 0) return alert('시간 칸을 하나 이상 선택해주세요.');
         setSaving(true);
-        try {
-            await axios.post('/api/basic-timetables', {
-                slots: slots.map((slot) => ({
-                    day_of_week: slot.day_of_week,
-                    start_time: `${slot.start_time}:00`,
-                    end_time: `${slot.end_time}:00`,
-                })),
-            });
-            await fetchModels();
-            setSlots([emptySlot()]);
-        } catch (error) {
-            alert('모형 등록 실패\n' + (error.response?.data?.message || error.message));
-        } finally {
-            setSaving(false);
+        const failed = [];
+        for (const color of usedColors) {
+            const keys = days.flatMap((day) => CELL_TIMES
+                .map((time) => `${day.key}-${time}`)
+                .filter((key) => cellColors[key] === color.index));
+            try {
+                await axios.post('/api/basic-timetables', {
+                    slots: keys.reduce((slots, key) => {
+                        const [day, time] = key.split('-');
+                        const [hours, minutes] = time.split(':').map(Number);
+                        const end_time = `${toHHMM(hours * 60 + minutes + CELL_MIN)}:00`;
+                        const last = slots.at(-1);
+                        if (last && last.day_of_week === day && last.end_time === `${time}:00`) last.end_time = end_time;
+                        else slots.push({ day_of_week: day, start_time: `${time}:00`, end_time });
+                        return slots;
+                    }, []),
+                });
+                setCellColors((prev) => {
+                    const next = { ...prev };
+                    keys.forEach((key) => delete next[key]);
+                    return next;
+                });
+            } catch (error) {
+                failed.push(`${color.label}: ${error.response?.data?.message || error.message}`);
+            }
         }
+        await fetchModels();
+        setSaving(false);
+        if (failed.length > 0) alert('모형 등록 실패\n' + failed.join('\n'));
     };
 
     const handleDeleteModel = async (model) => {
@@ -330,22 +388,69 @@ export default function TimetablePre() {
             <section className="panel_section">
                 <h3>새 모형</h3>
                 <form onSubmit={handleSaveModel}>
-                    {slots.map((slot, index) => (
-                        <div className="slot_row" key={index}>
-                            <select value={slot.day_of_week} onChange={(e) => updateSlot(index, 'day_of_week', e.target.value)} aria-label="요일">
-                                {days.map((day) => (
-                                    <option key={day.key} value={day.key}>{day.label}</option>
-                                ))}
-                            </select>
-                            <input type="time" value={slot.start_time} onChange={(e) => updateSlot(index, 'start_time', e.target.value)} aria-label="시작 시각" />
-                            <span>~</span>
-                            <input type="time" value={slot.end_time} onChange={(e) => updateSlot(index, 'end_time', e.target.value)} aria-label="종료 시각" />
-                            <button type="button" className="slot_remove" onClick={() => setSlots((prev) => prev.filter((_, i) => i !== index))} aria-label="칸 삭제">×</button>
-                        </div>
-                    ))}
+                    <div className="model_colors" role="radiogroup" aria-label="모형 색">
+                        {MODEL_COLORS.map((color, index) => (
+                            <button
+                                key={color.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={activeColor === index}
+                                aria-label={color.label}
+                                title={color.label}
+                                className={`model_color ${activeColor === index ? 'active' : ''}`}
+                                style={{ backgroundColor: color.value }}
+                                onClick={() => setActiveColor(index)} />
+                        ))}
+                    </div>
+                    <div className="model_grid" role="grid" aria-label="기본 시간 모형 격자">
+                        <div className="model_grid_corner" />
+                        {days.map((day) => (
+                            <div key={day.key} className="model_grid_day">{day.label}</div>
+                        ))}
+                        {CELL_TIMES.map((time) => (
+                            <div key={time} className="model_grid_row" role="row">
+                                <div className="model_grid_time">
+                                    {time.endsWith(':00') && <span>{time}</span>}
+                                    {time === CELL_TIMES.at(-1) && <span className="end">{toHHMM(9 * 60 + CELL_TIMES.length * CELL_MIN)}</span>}
+                                </div>
+                                {days.map((day) => {
+                                    const key = `${day.key}-${time}`;
+                                    const color = MODEL_COLORS[cellColors[key]];
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            role="gridcell"
+                                            aria-selected={Boolean(color)}
+                                            aria-label={`${day.label} ${time}${color ? ` ${color.label}` : ''}`}
+                                            className={`model_cell${time.endsWith(':30') ? ' hour_end' : ''}`}
+                                            style={color && { backgroundColor: color.value }}
+                                            onPointerDown={(e) => {
+                                                e.preventDefault();
+                                                e.currentTarget.releasePointerCapture(e.pointerId);
+                                                dragPaint.current = startPaint(key);
+                                            }}
+                                            onPointerEnter={() => {
+                                                if (dragPaint.current !== null) paintCell(key, dragPaint.current);
+                                            }}
+                                            onClick={(e) => {
+                                                if (e.detail === 0) startPaint(key);
+                                            }} />
+                                    );
+                                })}
+                            </div>
+                        ))}
+                    </div>
+                    <p className="model_grid_summary">
+                        {usedColors.length > 0
+                            ? usedColors.map((color) => `${color.label} ${color.count}칸 · ${color.count * CELL_MIN}분`).join(' / ')
+                            : '선택 0칸 · 총 0분'}
+                    </p>
                     <div className="slot_actions">
-                        <button type="button" className="model_btn outline" onClick={() => setSlots((prev) => [...prev, emptySlot()])}>+ 칸 추가</button>
-                        <button type="submit" className="model_btn" disabled={saving}>저장</button>
+                        <button type="button" className="model_btn outline" onClick={() => setCellColors({})} disabled={usedColors.length === 0}>선택 초기화</button>
+                        <button type="submit" className="model_btn" disabled={saving || usedColors.length === 0}>
+                            저장{usedColors.length > 1 ? ` (${usedColors.length}개 모형)` : ''}
+                        </button>
                     </div>
                 </form>
             </section>
@@ -359,7 +464,7 @@ export default function TimetablePre() {
                                 <div>
                                     <span className="model_name">#{model.id} · {model.total_min}분</span>
                                     <span className="model_slots">
-                                        {model.slots.map((slot) => `${dayLabel(slot.day_of_week)} ${hhmm(slot.start_time)}~${hhmm(slot.end_time)}`).join(' / ')}
+                                        {slotRanges(model.slots)}
                                     </span>
                                 </div>
                                 <button type="button" className="slot_remove" onClick={() => handleDeleteModel(model)} aria-label={`모형 ${model.id} 삭제`}>×</button>
