@@ -99,6 +99,7 @@ export default function TimetablePre() {
     const [models, setModels] = useState([]);
     const [panelOpen, setPanelOpen] = useState(false);
     const [panelTab, setPanelTab] = useState('view');
+    const [hoveredModel, setHoveredModel] = useState(null);
     const [cellColors, setCellColors] = useState({});
     const [activeColor, setActiveColor] = useState(0);
     const [colors, setColors] = useState(MODEL_COLORS);
@@ -183,6 +184,15 @@ export default function TimetablePre() {
         if (dragPaint.current !== null) paintCell(key, dragPaint.current);
     };
 
+    const handleCellHover = (e, dayKey, time) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const minute = toMin(time);
+        const block = dayBlocks(dayKey, false).find((b) => b.start <= minute && minute < b.end
+            && x >= b.lane / b.lanes && x < (b.lane + 1) / b.lanes);
+        setHoveredModel(block?.modelId ?? null);
+    };
+
     const addColor = () => {
         setColors((prev) => [...prev, EXTRA_COLORS[prev.length - MODEL_COLORS.length]
             ?? { label: `색 ${prev.length + 1}`, value: `hsl(${(prev.length * 137.5 + 20) % 360}, 55%, 60%)` }]);
@@ -197,7 +207,7 @@ export default function TimetablePre() {
         ...models.flatMap((model) => mergeRuns(model.slots
             .filter((slot) => slot.day_of_week === dayKey)
             .map((slot) => ({ start: toMin(slot.start_time), end: toMin(slot.end_time) })))
-            .map((run) => ({ ...run, id: `m${model.id}-${run.start}`, label: `#${model.id}`, color: modelColor(model.id), registered: true }))),
+            .map((run) => ({ ...run, id: `m${model.id}-${run.start}`, modelId: model.id, label: `#${model.id}`, color: modelColor(model.id), registered: true }))),
         ...(editable ? usedColors : []).flatMap((color) => mergeRuns(CELL_TIMES
             .filter((time) => (cellColors[`${dayKey}-${time}`] ?? []).includes(color.index))
             .map((time) => ({ start: toMin(time), end: toMin(time) + CELL_MIN })))
@@ -273,7 +283,11 @@ export default function TimetablePre() {
 
 
     const renderGrid = (editable) => (
-        <div className={`model_grid${editable ? '' : ' view'}`} role="grid" aria-label="기본 시간 모형 격자">
+        <div
+            className={`model_grid${editable ? '' : ' view'}`}
+            role="grid"
+            aria-label="기본 시간 모형 격자"
+            onPointerLeave={() => setHoveredModel(null)}>
             <div className="model_grid_corner"/>
             {days.map((day) => (
                 <div key={day.key} className="model_grid_day">{day.label}</div>
@@ -287,7 +301,7 @@ export default function TimetablePre() {
                     {days.map((day) => {
                         const key = `${day.key}-${time}`;
                         const colorLabels = (cellColors[key] ?? []).map((c) => colors[c].label);
-                        if (!editable) return <div key={key} role="gridcell" className={`model_cell read${time.endsWith(':30') ? ' hour_end' : ''}`} />;
+                        if (!editable) return <div key={key} role="gridcell" className={`model_cell read${time.endsWith(':30') ? ' hour_end' : ''}`} onPointerMove={(e) => handleCellHover(e, day.key, time)} />;
                         return (
                             <button
                                 key={key}
@@ -298,6 +312,7 @@ export default function TimetablePre() {
                                 className={`model_cell${time.endsWith(':30') ? ' hour_end' : ''}`}
                                 onPointerDown={(e) => handleCellPointerDown(e, key)}
                                 onPointerEnter={() => handleCellPointerEnter(key)}
+                                onPointerMove={(e) => handleCellHover(e, day.key, time)}
                                 onClick={(e) => {
                                     if (e.detail === 0) startPaint(key);
                                 }} />
@@ -314,7 +329,7 @@ export default function TimetablePre() {
                     {dayBlocks(day.key, editable).map((block) => (
                         <div
                             key={block.id}
-                            className={`model_block${block.registered ? ' registered' : ''}`}
+                            className={`model_block${block.registered ? ' registered' : ''}${block.registered && block.modelId === hoveredModel ? ' highlight' : ''}`}
                             style={{
                                 top: `${((block.start - GRID_START) / (CELL_TIMES.length * CELL_MIN)) * 100}%`,
                                 height: `${((block.end - block.start) / (CELL_TIMES.length * CELL_MIN)) * 100}%`,

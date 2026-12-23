@@ -510,3 +510,10 @@
 .model_grid.view {
     margin-bottom: 16px;
 }
+
+.model_block.highlight {
+    z-index: 1;
+    border: 2px solid #222;
+    filter: saturate(2.2) brightness(.95);
+    box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(0, 0, 0, .45);
+}
