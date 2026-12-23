@@ -36,25 +36,35 @@ const toMin = (time) => { const [h, m] = time.split(':').map(Number); return h *
 
 const layoutBlocks = (blocks) => {
     const sorted = [...blocks].sort((a, b) => a.start - b.start || b.end - a.end);
-    let cluster = [];
+    const clusters = [];
     let clusterEnd = -1;
-    let laneEnds = [];
-    const close = () => cluster.forEach((block) => { block.lanes = laneEnds.length; });
     sorted.forEach((block) => {
-        if (block.start >= clusterEnd) {
-            close();
-            cluster = [];
-            laneEnds = [];
-        }
-        const lane = laneEnds.findIndex((end) => end <= block.start);
-        block.lane = lane === -1 ? laneEnds.length : lane;
-        laneEnds[block.lane] = block.end;
-        cluster.push(block);
+        if (block.start >= clusterEnd) clusters.push([]);
+        clusters.at(-1).push(block);
         clusterEnd = Math.max(clusterEnd, block.end);
     });
-    close();
+
+    clusters.forEach((cluster) => {
+        const lanes = [];
+        const bySize = [...cluster].sort((a, b) => a.size - b.size || a.start - b.start);
+        bySize.forEach((block) => {
+            let lane = lanes.findIndex((laneBlocks) =>
+                laneBlocks.every((other) => other.end <= block.start || other.start >= block.end));
+            if (lane === -1) {
+                lanes.push([]);
+                lane = lanes.length - 1;
+            }
+            lanes[lane].push(block);
+            block.lane = lane;
+        });
+        cluster.forEach((block) => {
+            block.lanes = lanes.length;
+        });
+    });
     return sorted;
 };
+
+const MODEL_LABELS = { 180: 'B', 240: 'A' };
 
 const modelColor = (id) => `hsl(${(id * 137.5) % 360}, 60%, 82%)`;
 
@@ -184,12 +194,15 @@ export default function TimetablePre() {
         if (dragPaint.current !== null) paintCell(key, dragPaint.current);
     };
 
-    const handleCellHover = (e, dayKey, time) => {
+    const handleCellHover = (e, dayKey, time, editable) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
         const minute = toMin(time);
-        const block = dayBlocks(dayKey, false).find((b) => b.start <= minute && minute < b.end
-            && x >= b.lane / b.lanes && x < (b.lane + 1) / b.lanes);
+        const block = dayBlocks(dayKey, editable).find((b) => {
+            if (!b.registered) return false;
+            if (minute < b.start || minute >= b.end) return false;
+            return x >= b.lane / b.lanes && x < (b.lane + 1) / b.lanes;
+        });
         setHoveredModel(block?.modelId ?? null);
     };
 
@@ -203,15 +216,38 @@ export default function TimetablePre() {
         .map((color, index) => ({ ...color, index, count: Object.values(cellColors).filter((colors) => colors.includes(index)).length }))
         .filter((color) => color.count > 0);
 
+    const modelName = (model) => {
+        const letter = MODEL_LABELS[model.total_min];
+        if (!letter) return `#${model.id}`;
+        const sameSize = models
+            .filter((m) => m.total_min === model.total_min)
+            .sort((a, b) => a.id - b.id);
+        const number = sameSize.findIndex((m) => m.id === model.id) + 1;
+        return `${letter}${number}`;
+    };
+
     const dayBlocks = (dayKey, editable) => layoutBlocks([
         ...models.flatMap((model) => mergeRuns(model.slots
             .filter((slot) => slot.day_of_week === dayKey)
             .map((slot) => ({ start: toMin(slot.start_time), end: toMin(slot.end_time) })))
-            .map((run) => ({ ...run, id: `m${model.id}-${run.start}`, modelId: model.id, label: `#${model.id}`, color: modelColor(model.id), registered: true }))),
+            .map((run) => ({
+                ...run,
+                id: `m${model.id}-${run.start}`,
+                modelId: model.id,
+                label: modelName(model),
+                color: modelColor(model.id),
+                registered: true,
+                size: model.total_min,
+            }))),
         ...(editable ? usedColors : []).flatMap((color) => mergeRuns(CELL_TIMES
             .filter((time) => (cellColors[`${dayKey}-${time}`] ?? []).includes(color.index))
             .map((time) => ({ start: toMin(time), end: toMin(time) + CELL_MIN })))
-            .map((run) => ({ ...run, id: `c${color.index}-${run.start}`, color: color.value }))),
+            .map((run) => ({
+                ...run,
+                id: `c${color.index}-${run.start}`,
+                color: color.value,
+                size: color.count * CELL_MIN,
+            }))),
     ]);
 
     const handleSaveModel = async (e) => {
@@ -272,7 +308,7 @@ export default function TimetablePre() {
     };
 
     const handleDeleteModel = async (model) => {
-        if (!window.confirm(`모형 #${model.id}을 삭제할까요?`)) return;
+        if (!window.confirm(`모형 ${modelName(model)}을 삭제할까요?`)) return;
         try {
             await axios.delete(`/api/basic-timetables/${model.id}`);
             await fetchModels();
@@ -301,7 +337,7 @@ export default function TimetablePre() {
                     {days.map((day) => {
                         const key = `${day.key}-${time}`;
                         const colorLabels = (cellColors[key] ?? []).map((c) => colors[c].label);
-                        if (!editable) return <div key={key} role="gridcell" className={`model_cell read${time.endsWith(':30') ? ' hour_end' : ''}`} onPointerMove={(e) => handleCellHover(e, day.key, time)} />;
+                        if (!editable) return <div key={key} role="gridcell" className={`model_cell read${time.endsWith(':30') ? ' hour_end' : ''}`} onPointerMove={(e) => handleCellHover(e, day.key, time, editable)} />;
                         return (
                             <button
                                 key={key}
@@ -312,7 +348,7 @@ export default function TimetablePre() {
                                 className={`model_cell${time.endsWith(':30') ? ' hour_end' : ''}`}
                                 onPointerDown={(e) => handleCellPointerDown(e, key)}
                                 onPointerEnter={() => handleCellPointerEnter(key)}
-                                onPointerMove={(e) => handleCellHover(e, day.key, time)}
+                                onPointerMove={(e) => handleCellHover(e, day.key, time, editable)}
                                 onClick={(e) => {
                                     if (e.detail === 0) startPaint(key);
                                 }} />
@@ -351,7 +387,7 @@ export default function TimetablePre() {
                 {models.map((model) => (
                     <li key={model.id}>
                         <div>
-                            <span className="model_name"><i className="model_swatch" style={{ backgroundColor: modelColor(model.id) }} />#{model.id} {model.total_min}분</span>
+                            <span className="model_name"><i className="model_swatch" style={{ backgroundColor: modelColor(model.id) }} />{modelName(model)} {model.total_min}분</span>
                             <span className="model_slots">
                                 {slotRanges(model.slots)}
                             </span>
