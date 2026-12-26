@@ -11,6 +11,17 @@ export default function Lectureroom() {
     const [loading, setLoading] = useState(true);
     const fileInputRef = useRef(null);
     const [panelOpen, setPanelOpen] = useState(false);
+    const [panelMode, setPanelMode] = useState('create');
+    const [selectedRoom, setSelectedRoom] = useState(null);
+    const [detailTab, setDetailTab] = useState('info');
+    const [classroomFacilities, setClassroomFacilities] = useState([]);
+    const [facilityCatalog, setFacilityCatalog] = useState([]);
+    const [facilitiesLoading, setFacilitiesLoading] = useState(false);
+    const [facilityError, setFacilityError] = useState('');
+    const [facilityMessage, setFacilityMessage] = useState('');
+    const [addFacilityOpen, setAddFacilityOpen] = useState(false);
+    const [selectedFacilityId, setSelectedFacilityId] = useState('');
+    const [addingFacility, setAddingFacility] = useState(false);
     const [form, setForm] = useState({ building: '', room: '', capacity: '' });
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
@@ -89,6 +100,75 @@ export default function Lectureroom() {
             : '등록 실패\n' + (error.response?.data?.message || error.message));
     }
 };
+
+    const openCreatePanel = () => {
+        setPanelMode('create');
+        setPanelOpen(true);
+    };
+
+    const loadClassroomFacilities = async (classroomId) => {
+        setFacilitiesLoading(true);
+        setFacilityError('');
+        try {
+            const [classroomFacilitiesRes, facilitiesRes] = await Promise.all([
+                axios.get('/api/classroom-facilities', { params: { classroom_id: classroomId } }),
+                axios.get('/api/facilities'),
+            ]);
+            setClassroomFacilities(classroomFacilitiesRes.data);
+            setFacilityCatalog(facilitiesRes.data);
+            return true;
+        } catch (error) {
+            setFacilityError(error.response?.data?.message || error.message || '시설 제원을 불러오지 못했습니다.');
+            return false;
+        } finally {
+            setFacilitiesLoading(false);
+        }
+    };
+
+    const openRoomDetails = (room) => {
+        setSelectedRoom(room);
+        setClassroomFacilities([]);
+        setFacilityCatalog([]);
+        setPanelMode('details');
+        setDetailTab('info');
+        setAddFacilityOpen(false);
+        setFacilityMessage('');
+        setPanelOpen(true);
+        loadClassroomFacilities(room.id);
+    };
+
+    const addClassroomFacility = async (event) => {
+        event.preventDefault();
+        if (!selectedRoom || !selectedFacilityId || addingFacility) return;
+
+        setAddingFacility(true);
+        setFacilityError('');
+        setFacilityMessage('');
+        try {
+            await axios.post('/api/classroom-facilities', {
+                classroom_id: selectedRoom.id,
+                facility_id: Number(selectedFacilityId),
+            });
+            const refreshed = await loadClassroomFacilities(selectedRoom.id);
+            if (!refreshed) return;
+            setSelectedFacilityId('');
+            setAddFacilityOpen(false);
+            setFacilityMessage('강의실 제원을 추가했습니다.');
+        } catch (error) {
+            setFacilityError(error.response?.data?.message || (error.response?.status === 409 ? '이미 추가된 제원입니다.' : error.message) || '제원을 추가하지 못했습니다.');
+        } finally {
+            setAddingFacility(false);
+        }
+    };
+
+    const facilityForLink = (link) => link.facility || facilityCatalog.find((facility) =>
+        facility.id === (link.facility_id ?? link.facility?.id),
+    );
+
+    const linkedFacilityIds = new Set(classroomFacilities.map((link) =>
+        String(link.facility?.id ?? link.facility_id),
+    ));
+    const availableFacilities = facilityCatalog.filter((facility) => !linkedFacilityIds.has(String(facility.id)));
     
     const handleBulkInsertClick = () => {
         if (fileInputRef.current) {
@@ -322,7 +402,7 @@ export default function Lectureroom() {
               <span className="btn_icon">+</span>
               강의실 다중 등록
             </button>
-            <button className="btn" onClick={() => setPanelOpen(true)}>
+            <button className="btn" onClick={openCreatePanel}>
               <span className="btn_icon">+</span>
               강의실 등록
             </button>
@@ -362,7 +442,18 @@ export default function Lectureroom() {
             <tbody>
               {filteredData.length > 0 ? (
                 sortedData.map((row, index) => (
-                    <tr key={row.id || index}>
+                    <tr
+                      key={row.id || index}
+                      className="lectureroom_clickable_row"
+                      tabIndex={0}
+                      onClick={() => openRoomDetails(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          openRoomDetails(row);
+                        }
+                      }}
+                    >
                       <td className="col_id">{String(index + 1).padStart(2, '0')}</td>
                       <td>{row.building || '-'}</td>
                       <td className="col_name">{row.room || '-'}</td>
@@ -384,21 +475,104 @@ export default function Lectureroom() {
         {panelOpen && <div className="panel_overlay" onClick={() => setPanelOpen(false)} />}
           <aside className={`side_panel ${panelOpen ? 'open' : ''}`}>
             <div className="panel_header">
-              <h2>강의실 등록</h2>
+              <h2>{panelMode === 'create' ? '강의실 등록' : `${selectedRoom?.building || ''} ${selectedRoom?.room || ''}`}</h2>
               <button type="button" className="panel_close" onClick={() => setPanelOpen(false)} aria-label="닫기">×</button>
             </div>
-            <form onSubmit={handleSubmit} className="panel_form">
-              <label>건물명
-                <input value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} />
-              </label>
-              <label>강의실명
-                <input value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
-              </label>
-              <label>수용인원
-                <input type="number" min="0" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
-              </label>
+            {panelMode === 'create' ? (
+              <form onSubmit={handleSubmit} className="panel_form">
+                <label>건물명
+                  <input value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} />
+                </label>
+                <label>강의실명
+                  <input value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
+                </label>
+                <label>수용인원
+                  <input type="number" min="0" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
+                </label>
                 <button type="submit" className="btn">등록</button>
               </form>
+            ) : (
+              <>
+                <div className="lectureroom_detail_tabs" role="tablist" aria-label="강의실 상세 정보">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={detailTab === 'info'}
+                    className={detailTab === 'info' ? 'active' : ''}
+                    onClick={() => setDetailTab('info')}
+                  >강의실 정보</button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={detailTab === 'facilities'}
+                    className={detailTab === 'facilities' ? 'active' : ''}
+                    onClick={() => setDetailTab('facilities')}
+                  >시설 제원</button>
+                </div>
+
+                {detailTab === 'info' ? (
+                  <dl className="lectureroom_detail_info">
+                    <div><dt>건물명</dt><dd>{selectedRoom?.building || '-'}</dd></div>
+                    <div><dt>강의실명</dt><dd>{selectedRoom?.room || '-'}</dd></div>
+                    <div><dt>수용인원</dt><dd>{selectedRoom?.capacity ?? 0}명</dd></div>
+                    <div><dt>사용 여부</dt><dd>{selectedRoom?.is_available ? '가능' : '불가능'}</dd></div>
+                  </dl>
+                ) : (
+                  <section className="lectureroom_facilities_section">
+                    <div className="lectureroom_facilities_header">
+                      <h3>보유 시설 제원</h3>
+                      <button type="button" className="lectureroom_add_facility_btn" onClick={() => {
+                        setAddFacilityOpen((open) => !open);
+                        setFacilityError('');
+                        setFacilityMessage('');
+                      }}>
+                        + 제원 추가
+                      </button>
+                    </div>
+                    {facilityMessage && <p className="lectureroom_facility_message" role="status">{facilityMessage}</p>}
+                    {facilityError && <p className="lectureroom_facility_error" role="alert">{facilityError}</p>}
+                    {addFacilityOpen && (
+                      <form className="lectureroom_add_facility_form" onSubmit={addClassroomFacility}>
+                        <label htmlFor="classroom-facility-select">추가할 시설</label>
+                        <select
+                          id="classroom-facility-select"
+                          value={selectedFacilityId}
+                          onChange={(event) => setSelectedFacilityId(event.target.value)}
+                          disabled={addingFacility || facilitiesLoading}
+                          required
+                        >
+                          <option value="">시설을 선택하세요</option>
+                          {availableFacilities.map((facility) => (
+                            <option key={facility.id} value={facility.id}>{facility.facility_name}</option>
+                          ))}
+                        </select>
+                        <button type="submit" className="btn" disabled={addingFacility || facilitiesLoading || availableFacilities.length === 0}>
+                          {addingFacility ? '추가 중…' : '추가'}
+                        </button>
+                        {availableFacilities.length === 0 && !facilitiesLoading && <p>추가할 수 있는 시설이 없습니다.</p>}
+                      </form>
+                    )}
+                    {facilitiesLoading ? (
+                      <p className="lectureroom_facility_empty">시설 제원을 불러오는 중입니다.</p>
+                    ) : classroomFacilities.length === 0 ? (
+                      <p className="lectureroom_facility_empty">등록된 시설 제원이 없습니다.</p>
+                    ) : (
+                      <ul className="lectureroom_facility_list">
+                        {classroomFacilities.map((link) => {
+                          const facility = facilityForLink(link);
+                          return (
+                            <li key={link.id ?? facility?.id}>
+                              <strong>{facility?.facility_name || link.facility_name || '시설'}</strong>
+                              <span>{facility?.facility_description || link.facility_description || '설명 없음'}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
           </aside>
       </div>
     );
