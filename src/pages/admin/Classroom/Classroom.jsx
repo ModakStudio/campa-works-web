@@ -507,7 +507,7 @@ export default function Classroom() {
                     aria-selected={detailTab === 'facilities'}
                     className={detailTab === 'facilities' ? 'active' : ''}
                     onClick={() => setDetailTab('facilities')}
-                  >시설 제원</button>
+                  >시설 제원 ({classroomFacilities.length})</button>
                 </div>
 
                 {detailTab === 'info' ? (
