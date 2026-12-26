@@ -327,11 +327,19 @@ border-radius: 6px;
 
 .classroom_facility_list li {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 13px 0;
   border-bottom: 1px solid #e5e5e5;
   font-size: 13px;
+}
+
+.classroom_facility_item_content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .classroom_facility_list strong {
@@ -341,6 +349,26 @@ border-radius: 6px;
 .classroom_facility_list span {
   color: #777;
   line-height: 1.45;
+}
+
+.classroom_remove_facility_btn {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid #d9b3b3;
+  border-radius: 4px;
+  background: #fff;
+  color: #a12d2d;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.classroom_remove_facility_btn:hover:not(:disabled) {
+  background: #fff5f5;
+}
+
+.classroom_remove_facility_btn:disabled {
+  cursor: wait;
+  opacity: .6;
 }
 
 @media (max-width: 600px) {

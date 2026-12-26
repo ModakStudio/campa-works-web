@@ -22,6 +22,7 @@ export default function Classroom() {
     const [addFacilityOpen, setAddFacilityOpen] = useState(false);
     const [selectedFacilityId, setSelectedFacilityId] = useState('');
     const [addingFacility, setAddingFacility] = useState(false);
+    const [deletingFacilityId, setDeletingFacilityId] = useState(null);
     const [form, setForm] = useState({ building: '', room: '', capacity: '' });
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
@@ -164,6 +165,29 @@ export default function Classroom() {
     const facilityForLink = (link) => link.facility || facilityCatalog.find((facility) =>
         facility.id === (link.facility_id ?? link.facility?.id),
     );
+
+    const removeClassroomFacility = async (link) => {
+        const facility = facilityForLink(link);
+        const facilityName = facility?.facility_name || link.facility_name || '시설';
+        if (!link.id) {
+            setFacilityError('시설 연결 ID를 찾을 수 없어 삭제할 수 없습니다.');
+            return;
+        }
+        if (!window.confirm(`${facilityName} 제원을 이 강의실에서 삭제하시겠습니까?`)) return;
+
+        setDeletingFacilityId(link.id);
+        setFacilityError('');
+        setFacilityMessage('');
+        try {
+            await axios.delete(`/api/classroom-facilities/${link.id}`);
+            const refreshed = await loadClassroomFacilities(selectedRoom.id);
+            if (refreshed) setFacilityMessage('강의실에서 시설 제원을 삭제했습니다.');
+        } catch (error) {
+            setFacilityError(error.response?.data?.detail || error.response?.data?.message || error.message || '시설 제원을 삭제하지 못했습니다.');
+        } finally {
+            setDeletingFacilityId(null);
+        }
+    };
 
     const linkedFacilityIds = new Set(classroomFacilities.map((link) =>
         String(link.facility?.id ?? link.facility_id),
@@ -562,8 +586,18 @@ export default function Classroom() {
                           const facility = facilityForLink(link);
                           return (
                             <li key={link.id ?? facility?.id}>
-                              <strong>{facility?.facility_name || link.facility_name || '시설'}</strong>
-                              <span>{facility?.facility_description || link.facility_description || '설명 없음'}</span>
+                              <div className="classroom_facility_item_content">
+                                <strong>{facility?.facility_name || link.facility_name || '시설'}</strong>
+                                <span>{facility?.facility_description || link.facility_description || '설명 없음'}</span>
+                              </div>
+                              <button
+                                type="button"
+                                className="classroom_remove_facility_btn"
+                                onClick={() => removeClassroomFacility(link)}
+                                disabled={deletingFacilityId === link.id}
+                              >
+                                {deletingFacilityId === link.id ? '삭제 중…' : '삭제'}
+                              </button>
                             </li>
                           );
                         })}
