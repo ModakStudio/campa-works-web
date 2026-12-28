@@ -67,12 +67,13 @@ export default function Classroom() {
                 '건물':'예시 건물명',
                 '강의실명':'예시 강의실명',
                 '수용인원':'예시 수용인원',
-                '사용 여부' : '가능 or 불가'
+                '사용 여부' : '가능 or 불가',
+                '시설 제원': '시설명1, 시설명2 (쉼표로 구분)'
             }
         ];
 
         const worksheet = XLSX.utils.json_to_sheet(templateData);
-        worksheet['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 10 }, { wch: 10 }];
+        worksheet['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 36 }];
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, '강의실등록양식');
         XLSX.writeFile(workbook, '강의실_등록_기본_양식.xlsx');
@@ -230,6 +231,7 @@ export default function Classroom() {
             const roomColumn = header.indexOf('강의실명');
             const capacityColumn = header.indexOf('수용인원');
             const statusColumn = header.indexOf('사용 여부');
+            const facilitiesColumn = header.indexOf('시설 제원');
 
             if (
                 buildingColumn === -1 ||
@@ -258,6 +260,13 @@ export default function Classroom() {
                 }
             }
 
+            const facilityCatalogForImport = facilitiesColumn === -1
+                ? []
+                : (await axios.get('/api/facilities')).data;
+            const facilitiesByName = new Map(
+                facilityCatalogForImport.map((facility) => [facility.facility_name?.trim(), facility]),
+            );
+
             const classrooms = [];
             const errors = [];
             const seen = new Set();
@@ -275,6 +284,12 @@ export default function Classroom() {
                 const status = statusColumn === -1
                     ? ''
                     : String(row[statusColumn] ?? '').trim();
+                const facilityNames = facilitiesColumn === -1
+                    ? []
+                    : String(row[facilitiesColumn] ?? '')
+                        .split(',')
+                        .map((name) => name.trim())
+                        .filter(Boolean);
 
                 if (
                     building === '예시 건물명' &&
@@ -312,6 +327,12 @@ export default function Classroom() {
                     );
                 }
 
+                const facilities = facilityNames.map((name) => facilitiesByName.get(name));
+                const unknownFacilities = facilityNames.filter((name) => !facilitiesByName.has(name));
+                if (unknownFacilities.length > 0) {
+                    errors.push(rowNumber + '행: 등록되지 않은 시설 제원입니다: ' + unknownFacilities.join(', '));
+                }
+
                 const key = JSON.stringify([building, room]);
 
                 if (seen.has(key)) {
@@ -329,6 +350,7 @@ export default function Classroom() {
                         capacity,
                         is_available: !status.includes('불가'),
                     },
+                    facilities: facilities.filter(Boolean),
                 });
             }
 
@@ -350,9 +372,24 @@ export default function Classroom() {
             let duplicateCount = 0;
             const failures = [];
 
+            const facilityAssociations = [];
             results.forEach((result, index) => {
                 if (result.status === 'fulfilled') {
                     successCount += 1;
+                    const classroomId = result.value.data?.id;
+                    if (classroomId && classrooms[index].facilities.length > 0) {
+                        classrooms[index].facilities.forEach((facility) => {
+                            facilityAssociations.push({
+                                rowNumber: classrooms[index].rowNumber,
+                                request: axios.post('/api/classroom-facilities', {
+                                    classroom_id: classroomId,
+                                    facility_id: facility.id,
+                                }),
+                            });
+                        });
+                    } else if (!classroomId && classrooms[index].facilities.length > 0) {
+                        failures.push(classrooms[index].rowNumber + '행: 강의실 ID를 받아오지 못해 시설 제원을 연결하지 못했습니다.');
+                    }
                     return;
                 }
 
@@ -367,6 +404,16 @@ export default function Classroom() {
                     classrooms[index].rowNumber + '행: ' +
                     (error.response?.data?.message || error.message),
                 );
+            });
+
+            const associationResults = await Promise.allSettled(facilityAssociations.map(({ request }) => request));
+            associationResults.forEach((result, index) => {
+                if (result.status === 'rejected') {
+                    failures.push(
+                        facilityAssociations[index].rowNumber + '행: 시설 제원 연결 실패 - ' +
+                        (result.reason.response?.data?.message || result.reason.message),
+                    );
+                }
             });
 
             let refreshError = '';
