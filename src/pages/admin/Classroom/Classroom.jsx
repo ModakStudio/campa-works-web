@@ -24,6 +24,9 @@ export default function Classroom() {
     const [addingFacility, setAddingFacility] = useState(false);
     const [deletingFacilityId, setDeletingFacilityId] = useState(null);
     const [form, setForm] = useState({ building: '', room: '', capacity: '' });
+    const [roomEditing, setRoomEditing] = useState(false);
+    const [roomSaving, setRoomSaving] = useState(false);
+    const [roomEditForm, setRoomEditForm] = useState({ building: '', room: '', capacity: '', is_available: true });
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
     const handleSort = (key) => {
@@ -129,6 +132,13 @@ export default function Classroom() {
 
     const openRoomDetails = (room) => {
         setSelectedRoom(room);
+        setRoomEditForm({
+            building: room.building || '',
+            room: room.room || '',
+            capacity: room.capacity ?? 0,
+            is_available: Boolean(room.is_available),
+        });
+        setRoomEditing(false);
         setClassroomFacilities([]);
         setFacilityCatalog([]);
         setPanelMode('details');
@@ -137,6 +147,40 @@ export default function Classroom() {
         setFacilityMessage('');
         setPanelOpen(true);
         loadClassroomFacilities(room.id);
+    };
+
+    const saveRoomDetails = async (event) => {
+        event.preventDefault();
+        if (!selectedRoom || roomSaving) return;
+
+        const building = roomEditForm.building.trim();
+        const room = roomEditForm.room.trim();
+        const capacity = Number(roomEditForm.capacity);
+        if (!building || !room) {
+            setFacilityError('건물명과 강의실명을 입력해주세요.');
+            return;
+        }
+        if (!Number.isInteger(capacity) || capacity < 0) {
+            setFacilityError('수용인원은 0 이상의 정수여야 합니다.');
+            return;
+        }
+
+        setRoomSaving(true);
+        setFacilityError('');
+        setFacilityMessage('');
+        const payload = { building, room, capacity, is_available: roomEditForm.is_available };
+        try {
+            const { data } = await axios.patch(`/api/classrooms/${selectedRoom.id}`, payload);
+            const updatedRoom = { ...selectedRoom, ...payload, ...(data || {}) };
+            setSelectedRoom(updatedRoom);
+            setRoomList((current) => current.map((item) => item.id === updatedRoom.id ? updatedRoom : item));
+            setRoomEditing(false);
+            setFacilityMessage('강의실 정보를 수정했습니다.');
+        } catch (error) {
+            setFacilityError(error.response?.data?.detail || error.response?.data?.message || (error.response?.status === 409 ? '같은 건물에 동일한 강의실명이 이미 있습니다.' : error.message) || '강의실 정보를 수정하지 못했습니다.');
+        } finally {
+            setRoomSaving(false);
+        }
     };
 
     const addClassroomFacility = async (event) => {
@@ -582,12 +626,59 @@ export default function Classroom() {
                 </div>
 
                 {detailTab === 'info' ? (
-                  <dl className="classroom_detail_info">
-                    <div><dt>건물명</dt><dd>{selectedRoom?.building || '-'}</dd></div>
-                    <div><dt>강의실명</dt><dd>{selectedRoom?.room || '-'}</dd></div>
-                    <div><dt>수용인원</dt><dd>{selectedRoom?.capacity ?? 0}명</dd></div>
-                    <div><dt>사용 여부</dt><dd>{selectedRoom?.is_available ? '가능' : '불가능'}</dd></div>
-                  </dl>
+                  roomEditing ? (
+                    <form className="panel_form classroom_edit_form" onSubmit={saveRoomDetails}>
+                      {facilityError && <p className="classroom_facility_error" role="alert">{facilityError}</p>}
+                      <label>건물명
+                        <input value={roomEditForm.building} onChange={(event) => setRoomEditForm({ ...roomEditForm, building: event.target.value })} />
+                      </label>
+                      <label>강의실명
+                        <input value={roomEditForm.room} onChange={(event) => setRoomEditForm({ ...roomEditForm, room: event.target.value })} />
+                      </label>
+                      <label>수용인원
+                        <input type="number" min="0" step="1" value={roomEditForm.capacity} onChange={(event) => setRoomEditForm({ ...roomEditForm, capacity: event.target.value })} />
+                      </label>
+                      <label>사용 여부
+                        <select
+                          value={roomEditForm.is_available ? 'true' : 'false'}
+                          onChange={(event) => setRoomEditForm({ ...roomEditForm, is_available: event.target.value === 'true' })}
+                        >
+                          <option value="true">가능</option>
+                          <option value="false">불가능</option>
+                        </select>
+                      </label>
+                      <div className="classroom_edit_actions">
+                        <button type="button" className="classroom_add_facility_btn" onClick={() => {
+                          setRoomEditing(false);
+                          setFacilityError('');
+                        }} disabled={roomSaving}>취소</button>
+                        <button type="submit" className="btn" disabled={roomSaving}>{roomSaving ? '저장 중…' : '저장'}</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="classroom_info_header">
+                        {facilityMessage && <p className="classroom_facility_message" role="status">{facilityMessage}</p>}
+                        <button type="button" className="classroom_add_facility_btn" onClick={() => {
+                          setRoomEditForm({
+                            building: selectedRoom?.building || '',
+                            room: selectedRoom?.room || '',
+                            capacity: selectedRoom?.capacity ?? 0,
+                            is_available: Boolean(selectedRoom?.is_available),
+                          });
+                          setFacilityError('');
+                          setFacilityMessage('');
+                          setRoomEditing(true);
+                        }}>정보 수정</button>
+                      </div>
+                      <dl className="classroom_detail_info">
+                        <div><dt>건물명</dt><dd>{selectedRoom?.building || '-'}</dd></div>
+                        <div><dt>강의실명</dt><dd>{selectedRoom?.room || '-'}</dd></div>
+                        <div><dt>수용인원</dt><dd>{selectedRoom?.capacity ?? 0}명</dd></div>
+                        <div><dt>사용 여부</dt><dd>{selectedRoom?.is_available ? '가능' : '불가능'}</dd></div>
+                      </dl>
+                    </>
+                  )
                 ) : (
                   <section className="classroom_facilities_section">
                     <div className="classroom_facilities_header">

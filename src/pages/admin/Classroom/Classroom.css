@@ -246,6 +246,38 @@ border-radius: 6px;
   text-align: right;
 }
 
+.classroom_info_header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.classroom_info_header .classroom_facility_message {
+  flex: 1;
+  margin: 0;
+}
+
+.classroom_edit_form select {
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.classroom_edit_actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.classroom_edit_actions button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
 .classroom_facilities_header {
   display: flex;
   align-items: center;
