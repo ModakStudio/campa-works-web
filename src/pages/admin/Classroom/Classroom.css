@@ -248,15 +248,36 @@ border-radius: 6px;
 
 .classroom_info_header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
 }
 
-.classroom_info_header .classroom_facility_message {
-  flex: 1;
+.classroom_info_header .classroom_facility_message,
+.classroom_info_header .classroom_facility_error {
+  flex: 1 0 100%;
   margin: 0;
+}
+
+.classroom_delete_room_btn {
+  padding: 7px 10px;
+  border: 1px solid #d9b3b3;
+  border-radius: 4px;
+  background: #fff;
+  color: #a12d2d;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.classroom_delete_room_btn:hover:not(:disabled) {
+  background: #fff5f5;
+}
+
+.classroom_delete_room_btn:disabled {
+  cursor: wait;
+  opacity: .6;
 }
 
 .classroom_edit_form select {

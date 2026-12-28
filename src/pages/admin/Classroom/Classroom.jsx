@@ -26,6 +26,7 @@ export default function Classroom() {
     const [form, setForm] = useState({ building: '', room: '', capacity: '' });
     const [roomEditing, setRoomEditing] = useState(false);
     const [roomSaving, setRoomSaving] = useState(false);
+    const [roomDeleting, setRoomDeleting] = useState(false);
     const [roomEditForm, setRoomEditForm] = useState({ building: '', room: '', capacity: '', is_available: true });
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
@@ -180,6 +181,26 @@ export default function Classroom() {
             setFacilityError(error.response?.data?.detail || error.response?.data?.message || (error.response?.status === 409 ? '같은 건물에 동일한 강의실명이 이미 있습니다.' : error.message) || '강의실 정보를 수정하지 못했습니다.');
         } finally {
             setRoomSaving(false);
+        }
+    };
+
+    const deleteRoom = async () => {
+        if (!selectedRoom || roomDeleting) return;
+        const roomLabel = `${selectedRoom.building || ''} ${selectedRoom.room || ''}`.trim();
+        if (!window.confirm(`${roomLabel} 강의실을 삭제하시겠습니까?`)) return;
+
+        setRoomDeleting(true);
+        setFacilityError('');
+        setFacilityMessage('');
+        try {
+            await axios.delete(`/api/classrooms/${selectedRoom.id}`);
+            setRoomList((current) => current.filter((room) => room.id !== selectedRoom.id));
+            setPanelOpen(false);
+            setSelectedRoom(null);
+        } catch (error) {
+            setFacilityError(error.response?.data?.detail || error.response?.data?.message || error.message || '강의실을 삭제하지 못했습니다.');
+        } finally {
+            setRoomDeleting(false);
         }
     };
 
@@ -659,6 +680,10 @@ export default function Classroom() {
                     <>
                       <div className="classroom_info_header">
                         {facilityMessage && <p className="classroom_facility_message" role="status">{facilityMessage}</p>}
+                        {facilityError && <p className="classroom_facility_error" role="alert">{facilityError}</p>}
+                        <button type="button" className="classroom_delete_room_btn" onClick={deleteRoom} disabled={roomDeleting}>
+                          {roomDeleting ? '삭제 중…' : '강의실 삭제'}
+                        </button>
                         <button type="button" className="classroom_add_facility_btn" onClick={() => {
                           setRoomEditForm({
                             building: selectedRoom?.building || '',
@@ -669,7 +694,7 @@ export default function Classroom() {
                           setFacilityError('');
                           setFacilityMessage('');
                           setRoomEditing(true);
-                        }}>정보 수정</button>
+                        }} disabled={roomDeleting}>정보 수정</button>
                       </div>
                       <dl className="classroom_detail_info">
                         <div><dt>건물명</dt><dd>{selectedRoom?.building || '-'}</dd></div>
