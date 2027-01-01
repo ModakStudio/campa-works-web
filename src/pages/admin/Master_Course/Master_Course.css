@@ -190,10 +190,6 @@
   text-overflow: ellipsis;
 }
 
-.course_table td.semester_cell {
-  white-space: pre-line;
-}
-
 .clickable_row {
   cursor: pointer;
 }
@@ -287,6 +283,14 @@
 .tab_row.master_tab_row {
   justify-content: flex-start;
   gap: 12px;
+}
+
+.tab_row.master_tab_row .section_btn {
+  margin-left: auto;
+}
+
+.tab_row.master_tab_row + .table_container {
+  margin-top: 0;
 }
 
 .master-semester-picker {

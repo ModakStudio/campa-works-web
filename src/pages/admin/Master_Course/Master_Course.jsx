@@ -46,6 +46,7 @@ export default function Course() {
   const [registerError, setRegisterError] = useState('');
   const [registerCurriculums, setRegisterCurriculums] = useState([]);
   const [createdMaster, setCreatedMaster] = useState(null);
+  const [selectedMajorCode, setSelectedMajorCode] = useState('');
   const [courseForm, setCourseForm] = useState({
     course_code: '',
     course_name: '',
@@ -111,6 +112,7 @@ export default function Course() {
     activeSemester,
     selectedYear,
     searchTerm,
+    selectedMajorCode,
     sortConfig,
   ]);
 
@@ -137,11 +139,15 @@ export default function Course() {
                     map[id] ||= [];
                     if (!map[id].includes(key)) map[id].push(key);
                     const majorName = curriculum.major?.major_name;
+                    const majorCode = curriculum.major?.major_code;
                     if (!majorName) return;
                     majors[id] ||= {};
                     majors[id][key] ||= [];
-                    if (!majors[id][key].some((m) => m.name === majorName)) {
-                        majors[id][key].push({ name: majorName, category: cc.course_category, grade: curriculum.grade, ccId: cc.id });
+                    const sameName = majors[id][key].find((m) => m.name === majorName);
+                    if (!sameName) {
+                        majors[id][key].push({ name: majorName, codes: [majorCode], category: cc.course_category, grade: curriculum.grade, ccId: cc.id });
+                    } else if (!sameName.codes.includes(majorCode)) {
+                        sameName.codes.push(majorCode);
                     }
                 });
                 setCourseList(courseRes.data);
@@ -187,10 +193,46 @@ export default function Course() {
         setCreatingSections(false);
     };
 
+    const majorOptions = {};
+    Object.values(majorMap).forEach((byKey) => {
+        (byKey[tabKey] || []).forEach((entry) => {
+            entry.codes.forEach((code) => {
+                majorOptions[code] = entry.name;
+            });
+        });
+    });
+    const sortedMajorOptions = Object.entries(majorOptions)
+        .sort((a, b) => a[1].localeCompare(b[1], 'ko') || a[0].localeCompare(b[0]));
+
+    const inSelectedMajor = (course) => {
+        if (!selectedMajorCode)
+          return true;
+        const entries = majorMap[course.id]?.[tabKey] || [];
+        return entries.some((entry) => entry.codes.includes(selectedMajorCode));
+    };
+
+    const matchesSearch = (course) => {
+        const term = searchTerm.trim().toLowerCase();
+        if (!term) return true;
+        if (term === '학부') return course.course_type === 'UNDERGRADUATE';
+        if (term === '대학원') return course.course_type === 'GRADUATE';
+        const entries = majorMap[course.id]?.[tabKey] || [];
+        const fields = [
+            course.course_name,
+            course.course_code,
+            course.course_en_name,
+            ...entries.map((entry) => entry.name),
+            ...entries.flatMap((entry) => entry.codes),
+            ...entries.map((entry) => CATEGORY_LABEL[entry.category]),
+        ];
+        return fields.some((field) => field?.toLowerCase().includes(term));
+    };
+
     const filteredCourses = courseList.filter(
         (course) =>
             semesterMap[course.id]?.includes(tabKey) &&
-            (course.course_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||course.course_code?.toLowerCase().includes(searchTerm.toLowerCase())));
+            inSelectedMajor(course) &&
+            matchesSearch(course));
 
     const majorEntries = (course) => [...(majorMap[course.id]?.[tabKey] || [])].sort((x, y) => x.grade - y.grade || x.name.localeCompare(y.name, 'ko'));
     const majorText = (course) => {
@@ -532,6 +574,7 @@ export default function Course() {
               ...entries.filter((item) => item.ccId !== connection.id),
               {
                 name: curriculum.major.major_name,
+                codes: [curriculum.major.major_code],
                 grade: curriculum.grade,
                 category: connection.course_category,
                 ccId: connection.id,
@@ -595,7 +638,7 @@ export default function Course() {
             <div className="search_container">
                 <img src={searchIcon} alt="검색 아이콘" className="search_icon_img" />
                 <input 
-                    type="text" className="search_input" placeholder="검색어를 입력해주세요." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
+                    type="text" className="search_input" placeholder="검색어를 입력해주세요" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
             </div>
 
             <div className="tab_row master_tab_row">
@@ -606,6 +649,7 @@ export default function Course() {
                         disabled={activeSemesters.length === 0 || creatingSections}
                         onChange={(event) => {
                             setSelectedSemesterId(Number(event.target.value));
+                            setSelectedMajorCode('');
                             setSelectedCourseId(null);
                         }}
                     >
@@ -614,6 +658,24 @@ export default function Course() {
                         ) : activeSemesters.map((semester) => (
                             <option key={semester.id} value={semester.id}>
                                 {semester.year}년 {SEMESTER_LABEL[semester.semester_] || semester.semester_}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="master-semester-picker">
+                    전공
+                    <select
+                        value={selectedMajorCode}
+                        disabled={sortedMajorOptions.length === 0}
+                        onChange={(event) => {
+                            setSelectedMajorCode(event.target.value);
+                            setSelectedCourseId(null);
+                        }}
+                    >
+                        <option value=""> 전체 </option>
+                        {sortedMajorOptions.map(([code, name]) => (
+                            <option key={code} value={code}>
+                                {name} ({code})
                             </option>
                         ))}
                     </select>
@@ -634,7 +696,7 @@ export default function Course() {
                 <thead>
                     <tr>
                         <th style={{ width: "5%" }}>#</th>
-                        <th style={{ width: "14%", cursor: "pointer" }} onClick={() => handleSort('course_name')}>
+                        <th style={{ width: "19%", cursor: "pointer" }} onClick={() => handleSort('course_name')}>
                             과목명 {sortConfig.key === 'course_name' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                         <th style={{ width: "10%", cursor: "pointer" }} onClick={() => handleSort('course_code')}>
@@ -645,9 +707,6 @@ export default function Course() {
                         </th>
                         <th style={{ width: "20%", cursor: "pointer" }} onClick={() => handleSort('major')}>
                             전공 {sortConfig.key === 'major' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
-                        </th>
-                        <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('semester')}>
-                            학기 {sortConfig.key === 'semester' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
                         </th>
                         <th style={{ width: "5%", cursor: "pointer" }} onClick={() => handleSort('section')}>
                             분반 {sortConfig.key === 'section' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '↕'}
@@ -677,10 +736,9 @@ export default function Course() {
                             <td className="bcourse_code">{course.course_code || '-'}</td>
                             <td>{gradeText(course) || '-'}</td>
                             <td className="major_cell">{majorText(course) || '-'}</td>
-                            <td className="semester_cell">{['FIRST', 'SUMMER', 'SECOND', 'WINTER'].filter((s) => semesterMap[course.id]?.includes(`${selectedYear}-${s}`)).map((s) => SEMESTER_LABEL[s]).join('\n') || '-'}</td>
                             <td className={sectionCount[course.id]?.[tabKey] ? '' : 'no_section'}>{sectionCount[course.id]?.[tabKey] || 0}</td>
                             <td>{`${course.credit ?? 0}-${course.lecture ?? 0}-${course.practice ?? 0}`}</td>
-                            <td>{course.course_type === 'GRADUATE' ? '대학원' : course.course_type === 'UNDERGRADUATE' ? '대학' : '-'}</td>
+                            <td>{course.course_type === 'GRADUATE' ? '대학원' : course.course_type === 'UNDERGRADUATE' ? '학부' : '-'}</td>
                             <td className="major_cell">{categoryText(course) || '-'}</td>
                         </tr>
                     ))}
